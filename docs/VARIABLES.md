@@ -39,15 +39,14 @@ Last updated: 09-11-2026
 ## Gamification parameters
 
 Server settings, never hardcoded (rules R18 and R19 of
-`product/business-rules.md`). The contract of 09-11-2026 names them and marks
-the defaults TBD; the owner decision recorded the same day (5 coins per rule,
-freeze 100 coins) is kept as the pending proposal until the owner confirms.
+`product/business-rules.md`). Values confirmed by the owner with the contract
+approval (09-11-2026).
 
 | Variable | Value | Status |
 |---|---|---|
-| `COINS_PER_MINIMUM` | TBD (proposal: 5) | Open, to be confirmed by the owner |
-| `COINS_PER_TARGET` | TBD (proposal: 5, extra on top of the minimum) | Open, to be confirmed by the owner |
-| `STREAK_FREEZE_PRICE` | TBD (proposal: 100) | Open, to be confirmed by the owner |
+| `COINS_PER_MINIMUM` | 5 | Final (09-11-2026) |
+| `COINS_PER_TARGET` | 5 (extra on top of the minimum) | Final (09-11-2026) |
+| `STREAK_FREEZE_PRICE` | 100 | Final (09-11-2026) |
 | `STREAK_FREEZE_WINDOW_HOURS` | 48 | Final (contract 09-11-2026) |
 | `AT_RISK_ELAPSED_RATIO` | 0.7 | Default proposed in the documentation |
 
@@ -79,6 +78,5 @@ No component, template, email or test hardcodes the string "Kairo".
 ## Open values
 
 - `VPS_REGION`.
-- `COINS_PER_MINIMUM`, `COINS_PER_TARGET`, `STREAK_FREEZE_PRICE`.
 - Confirmation of the proposed subdomains (`APP_DOMAIN`, `STAGING_APP_DOMAIN`,
   `STAGING_SITE_DOMAIN`).

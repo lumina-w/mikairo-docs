@@ -226,8 +226,8 @@ language.
 - Coins for meeting habits.
 - A streak freeze purchasable with coins that saves one missed period.
 - Coin amounts and the freeze price are configurable settings
-  (`COINS_PER_MINIMUM`, `COINS_PER_TARGET`, `STREAK_FREEZE_PRICE`), defaults
-  TBD in `../VARIABLES.md`. A freeze is applied by the user to a closed,
+  (`COINS_PER_MINIMUM` 5, `COINS_PER_TARGET` 5, `STREAK_FREEZE_PRICE` 100,
+  `../VARIABLES.md`). A freeze is applied by the user to a closed,
   failed period within 48 hours.
 
 Acceptance criteria: rules R18 and R19; every coin movement is a

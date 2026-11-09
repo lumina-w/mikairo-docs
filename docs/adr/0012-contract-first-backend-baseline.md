@@ -1,6 +1,6 @@
 # 0012. Contract-first API and backend baseline
 
-- Status: Proposed (pending the owner's approval of the contract)
+- Status: Accepted (owner approval, 09-11-2026)
 - Date: 09-11-2026
 
 ## Context

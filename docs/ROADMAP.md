@@ -20,8 +20,8 @@ it meets `quality/definition-of-done.md`.
       shared workflow callers of `lumina-w/agents` (added 09-11-2026), default
       branch `dev`, branch protection from `@lumina-w/dev-standards`, secrets
       (`PROMOTE_TOKEN`, `DEV_STANDARDS_DEPLOY_KEY`, `GITLEAKS_LICENSE`)
-- [ ] API contract approved: `api/openapi.yaml`, `api/endpoints.md`,
-      `data-model/erd.md` (closed 09-11-2026, pending the owner's approval)
+- [x] API contract approved: `api/openapi.yaml`, `api/endpoints.md`,
+      `data-model/erd.md` (approved by the owner 09-11-2026)
 - [ ] `kairo-back`: Django project skeleton, apps of
       `architecture/backend-modules.md`, settings per environment, Docker
       files, CI (ruff, mypy, pytest with Postgres and Redis, pip-audit,
