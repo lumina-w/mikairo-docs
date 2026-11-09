@@ -1,0 +1,105 @@
+# Roadmap
+
+Last updated: 09-11-2026
+
+> **No Phase 2 work starts until every MVP item is complete.**
+
+This is the only place where anything outside the MVP is written down. Items
+here are not designed, estimated or started until their phase begins. The MVP
+scope with acceptance criteria is `product/mvp-scope.md`; this page tracks
+delivery.
+
+## MVP
+
+Status: documentation phase. No item has started. Each item is checked when
+it meets `quality/definition-of-done.md`.
+
+### Foundations
+
+- [ ] Repository setup: `dev` and `stg` branches, branch protection from
+      `@lumina-w/dev-standards`, shared workflow callers of `lumina-w/agents`,
+      secrets (`PROMOTE_TOKEN`, `DEV_STANDARDS_DEPLOY_KEY`, `GITLEAKS_LICENSE`)
+- [ ] `kairo-back`: Django project skeleton, apps of
+      `architecture/backend-modules.md`, settings per environment, Docker
+      files, CI caller (`shared-ci-django.yml`), `.env.example`
+- [ ] `kairo-front`: Vite + React + TypeScript skeleton, Tailwind,
+      vite-plugin-pwa, Dexie schema, react-i18next, CI caller
+      (`shared-ci-vite-react.yml`)
+- [ ] `kairo-page`: Astro skeleton with the TerraCore landing stack, localized
+      routes, CI caller (`shared-ci-astro.yml`), Vercel project
+- [ ] Deployment: VPS Compose project for `stg`, proxy with TLS, backups
+      (`deployment/vps-hostinger.md`)
+
+### Product items (numbering follows `product/mvp-scope.md`)
+
+- [ ] 1. Accounts: email + password with verification and recovery through
+      Brevo, Google sign-in, timezone, week start day, per-user isolation
+- [ ] 2. Categories
+- [ ] 3. Habits: types, link modes, units, minimum and target, frequencies,
+      multiple logs, reminders (local notifications), archive status
+- [ ] 4. Offline logging: Dexie tables, outbox, `/sync/` push and pull,
+      `client_id` idempotency, last-write-wins, sync report
+- [ ] 5. Compliance rules R1 to R6
+- [ ] 6. Automatic archive (R8)
+- [ ] 7. Milestones (R9)
+- [ ] 8. Weekly report (R11)
+- [ ] 9. Week header (R12)
+- [ ] 10. Google Calendar integration: OAuth, encrypted tokens, calendar
+      selection, incremental sync every 15 minutes, manual sync, orphan
+      handling (R14), connector interface
+- [ ] 11. Sessions module: presets, state machine, timestamp-based timer,
+      focus minutes into logs (R15 to R17), local notifications, iOS notes
+- [ ] 12. Views: Today, Week, Monthly calendar, Sessions, Dashboard (filters,
+      indicators, bars, donut, line, heatmap, planned vs logged, focus
+      minutes), Archive, Settings
+- [ ] 13. CSV import with template, validation and per-row report (R20)
+- [ ] 14. Gamification: coins (R18), streak freeze (R19), configurable
+      parameters
+- [ ] 15. Privacy: export, account deletion, privacy policy (Law 1581, GDPR
+      ready), Habeas Data authorization, terms, in both languages
+
+### Quality and release
+
+- [ ] Test suites of `quality/testing-strategy.md` in place with rule-named
+      tests
+- [ ] Threat model mitigations marked MVP verified
+- [ ] Manual release checks executed on staging
+- [ ] `docs/VARIABLES.md` resolved: name, domain, support email,
+      gamification values
+- [ ] Production deployment and first release tag
+
+## Phase 2
+
+Starts only when every MVP checkbox above is checked. Listed, not designed.
+
+- Server-side push reminders (Web Push), replacing or complementing local
+  notifications; requires a `push` handler in the service worker and
+  subscription storage.
+- Weekly report as PDF (and by email).
+- Garden as visual gamification: each habit is a plant, coins buy plants.
+- AI chatbot to analyze the user's data.
+- Google Fit integration (a new provider in `integrations`; logs with
+  `source = integration`).
+- Microsoft Calendar integration (a new provider in `integrations`).
+- `.xlsx` import in addition to CSV.
+- Projects and tasks module connected to the calendar.
+
+## Phase 3 and later
+
+- Paid plans and per-plan limits (billing app, payment provider, plan gating).
+- Other integrations (to be listed when Phase 3 planning starts).
+
+## Backlog of ideas
+
+Free-form list for ideas the owner adds. Nothing here has a phase until it is
+moved above.
+
+- (empty)
+
+## How this file changes
+
+- An MVP checkbox is ticked in the PR that completes the item, with a link to
+  the PR or release.
+- Phase 2 and later items only move or get a one-line note; no sub-items, no
+  acceptance criteria until their phase starts.
+- The "Last updated" date changes with every edit, format `DD-MM-YYYY`.

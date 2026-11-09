@@ -1,0 +1,128 @@
+# Security requirements
+
+Last updated: 09-11-2026
+
+Reference: OWASP Application Security Verification Standard (ASVS) level 2.
+Each requirement has an identifier `SR-n` referenced by the threat model and,
+later, by tests and the definition of done. Repository-specific rules are
+summarized in `kairo-back/docs/security.md` and `kairo-front/docs/architecture.md`.
+
+## Identity and sessions
+
+- **SR-1 User scoping.** Every query of user data starts from the
+  authenticated user. Object retrieval by id outside the user's scope answers
+  404. Every list and detail endpoint has an isolation test with two users.
+- **SR-2 No client-supplied ownership.** `user` is never read from a request
+  body or URL. Serializers whitelist writable fields; server-computed fields
+  are read-only.
+- **SR-3 Passwords.** Minimum 12 characters, checked against a breached
+  password list and Django's validators; hashed with Argon2id; no composition
+  rules beyond length; password change requires the current password (not for
+  Google-only accounts setting their first one).
+- **SR-4 Session cookies.** `httpOnly`, `Secure`, `SameSite=Lax`, scoped to
+  `PRODUCT_DOMAIN`; session id rotated on login; idle timeout 30 days with
+  sliding renewal; absolute lifetime 180 days. No authentication token is ever
+  readable by JavaScript.
+- **SR-5 CSRF.** Django CSRF middleware on every unsafe method; token
+  delivered by `GET /api/v1/auth/csrf` and sent in the `X-CSRFToken` header;
+  Origin and Referer verified; `CSRF_TRUSTED_ORIGINS` limited to the app
+  origin.
+- **SR-6 Verification and recovery tokens.** At least 128 bits of entropy,
+  single use, stored hashed, expire in 1 hour (recovery) and 24 hours
+  (verification); the response never reveals whether the email exists.
+- **SR-7 Rate limiting.** Per IP and per account on login, registration,
+  recovery, verification resend and Google sign-in; per user on sync push and
+  pull, manual calendar sync, export and import. Limits are configuration,
+  answered with `429` and `Retry-After`.
+- **SR-8 Session management UI.** The user can list active sessions and sign
+  out everywhere; password change and account deletion invalidate every other
+  session.
+
+## Browser security
+
+- **SR-9 Headers.** `Content-Security-Policy` with `default-src 'self'`, no
+  `unsafe-inline` scripts (hashes for the service worker registration if
+  needed), `connect-src` limited to the API origin, `frame-ancestors 'none'`;
+  `Strict-Transport-Security` with preload; `X-Content-Type-Options: nosniff`;
+  `Referrer-Policy: strict-origin-when-cross-origin`;
+  `Permissions-Policy` denying everything the PWA does not use (it needs
+  `vibrate` for sessions and nothing else).
+- **SR-14 CORS.** The API only allows the PWA origin, with credentials; no
+  wildcard. The landing never calls the API.
+
+## Integrations
+
+- **SR-10 OAuth.** Authorization code flow with PKCE, signed single-use
+  `state` bound to the session, exact redirect URI, minimal scopes
+  (`calendar.readonly`; `openid email profile` for sign-in), scopes verified
+  after exchange.
+- **SR-11 Secrets at rest.** OAuth tokens encrypted with authenticated
+  encryption using a key from the environment, with key versioning and a
+  re-encryption task; database and backups encrypted at rest; the encryption
+  key is never stored in the database or in backups.
+- **SR-12 Logging hygiene.** Structured logs; a denylist scrubs tokens,
+  passwords, cookies, emails, habit titles, notes and calendar titles; no
+  request bodies logged at info level; logs retained 30 days.
+
+## Auditing
+
+- **SR-13 Audit events.** Recorded for: login success and failure, logout,
+  password change and reset, email change, Google link, calendar connect,
+  reauthorization and disconnect, data export request and download, deletion
+  request, confirmation and execution, admin access. Each with actor, action,
+  timestamp, hashed IP, user agent. No content payloads. Retained 1 year.
+
+## Data protection
+
+- **SR-15 Classification.** Habit titles, descriptions, notes, relapse flags,
+  calendar event titles and emails are personal data; habit data that reveals
+  health is sensitive data. Both are handled per
+  `../privacy/privacy-requirements.md`.
+- **SR-16 Export and deletion.** Export produces a complete archive within 24
+  hours, downloadable with a signed single-use link valid 72 hours; deletion
+  is confirmed by email, executed after a 7-day grace period, revokes
+  integration tokens and leaves only an anonymized audit event.
+- **SR-17 Minimization.** The calendar cache stores only id, series id,
+  calendar id, title, start, end, all-day flag, status and provider update
+  time. No attendees, description, location or attachments.
+
+## Input validation and output
+
+- **SR-18 Validation.** All input validated by serializers with explicit
+  types and bounds (value >= 0, decimals, enums, string lengths, array sizes,
+  dates within plausible ranges); CSV parsed with a strict parser, size and
+  row caps, no formula evaluation.
+- **SR-19 Errors.** RFC 9457 problem details; no stack traces or internal
+  identifiers in production responses (`../api/README.md`).
+
+## Supply chain and CI
+
+- **SR-20 Dependencies.** Pinned dependencies with lockfiles; `pip-audit`
+  (blocking), `pnpm audit` or `npm audit` at high severity (blocking), CodeQL
+  (informational), Dependabot weekly grouped updates, through the shared
+  workflows of `lumina-w/agents`.
+- **SR-21 Secrets in repositories.** gitleaks on every PR and push; GitHub
+  secret scanning and push protection enabled; `.env.example` with names and
+  descriptions only.
+- **SR-22 Actions hardening.** Workflows pin third-party actions, declare
+  minimal `permissions`, pass untrusted values through `env`.
+
+## Infrastructure
+
+- **SR-23 Network.** Only 80, 443 and SSH (key-only, non-default port
+  optional) open on the VPS; PostgreSQL and Redis bound to the Compose
+  network; admin paths restricted to the VPS network.
+- **SR-24 Containers.** Non-root users, read-only root filesystem where
+  possible, no Docker socket mounted into application containers, images
+  scanned (Trivy) before deployment.
+- **SR-25 Backups.** Daily encrypted PostgreSQL dumps, copied off the VPS,
+  retention 30 days, restore rehearsed quarterly and documented.
+- **SR-26 Email authenticity.** SPF, DKIM and DMARC configured for the
+  sending domain through Brevo.
+
+## Verification
+
+Each `SR` maps to at least one of: an automated test, a CI check, a
+configuration review item in `../quality/definition-of-done.md`, or a manual
+checklist item before release. The mapping table is created when the build
+phase starts and lives in `kairo-back/docs/security.md`.

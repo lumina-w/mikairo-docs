@@ -1,0 +1,148 @@
+# Deployment: Hostinger VPS
+
+Last updated: 09-11-2026
+
+Target production topology for the API, workers and database, following the
+same approach as the other Lúmina W products (one Hostinger VPS, Docker
+Compose, reverse proxy with automatic TLS, daily PostgreSQL backups). The
+landing deploys separately on Vercel (`kairo-page/docs/architecture.md`).
+Nothing here is provisioned yet; no hostnames, IPs or account identifiers
+appear in this document on purpose.
+
+## Topology
+
+```mermaid
+flowchart TB
+    Internet((Internet)) -->|443| Proxy
+    subgraph VPS["Hostinger VPS"]
+        subgraph Compose["Docker Compose project: PRODUCT_SLUG"]
+            Proxy["proxy<br/>Nginx or Caddy<br/>TLS, headers, rate limit, static"]
+            Front["front<br/>static PWA build served by proxy"]
+            API["api<br/>Django + gunicorn"]
+            Worker["worker<br/>Celery"]
+            Beat["beat<br/>Celery Beat"]
+            DB[("db<br/>PostgreSQL")]
+            Redis[("redis<br/>Redis")]
+        end
+        Backups["backups<br/>cron: pg_dump, encrypt, upload"]
+    end
+    Proxy --> API
+    Proxy --> Front
+    API --> DB
+    API --> Redis
+    Worker --> DB
+    Worker --> Redis
+    Beat --> Redis
+    Backups --> DB
+    Backups -->|encrypted copy| Offsite[(Off-VPS storage)]
+```
+
+- One Compose project per environment (`stg` and `prod`) on the same VPS or
+  on two, decided at provisioning. Service names are stable: `proxy`, `api`,
+  `worker`, `beat`, `db`, `redis`.
+- The PWA is a static build served by the proxy at the app origin; the API is
+  under `/api/` on the same origin so cookies are first-party.
+- Only ports 80 and 443 (proxy) and SSH are open. `db` and `redis` have no
+  published ports.
+
+## Reverse proxy and TLS
+
+- Nginx or Caddy; Caddy is the default choice for automatic certificates with
+  minimal configuration, Nginx if the TerraCore configuration is reused.
+  Decision recorded in `../adr/0007-vps-hostinger-docker-compose.md`.
+- Automatic TLS (ACME, Let's Encrypt), HTTP redirected to HTTPS, HSTS.
+- Security headers from `../security/security-requirements.md` SR-9 set at
+  the proxy for the PWA, and by Django for API responses.
+- Rate limiting zones: auth endpoints (login, register, recovery), sync,
+  everything else. Body size limit 2 MB for sync, 10 MB for CSV import.
+- Admin paths allowed only from the VPS network (reached through an SSH
+  tunnel).
+
+## Images and deployment
+
+- Images are built in CI, scanned with Trivy and pushed to GHCR with one
+  immutable tag per commit, through the shared workflows of `lumina-w/agents`
+  (`shared-cd-docker-publish.yml`). The VPS never builds application images.
+- Deployment pulls the image by digest, runs migrations, restarts `api`,
+  `worker` and `beat`, reloads the proxy and runs a health check
+  (`GET /api/v1/health`), in a script executed by the CD workflow over SSH or
+  by a self-hosted runner, as TerraCore does. The script is written in the
+  build phase in `kairo-back`.
+- Rollback: redeploy the previous digest; migrations are written to be
+  backward compatible for one release (expand then contract).
+
+## Environment variables
+
+Names and descriptions only. Values live in the VPS `.env` files and the CI
+secret stores, never in a repository. The canonical list for the API is kept
+in `kairo-back/docs/environment.md`; this is the deployment view.
+
+| Group | Variables |
+|---|---|
+| Django | `DJANGO_SETTINGS_MODULE`, `SECRET_KEY`, `DEBUG` (false), `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `APP_NAME`, `APP_URL`, `DEFAULT_LANGUAGE` |
+| Database | `DATABASE_URL` (or `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`) |
+| Redis and Celery | `REDIS_URL`, `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` |
+| Auth | `SESSION_COOKIE_AGE`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` (sign-in) |
+| Calendar | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_REDIRECT_URI`, `CALENDAR_TOKEN_ENCRYPTION_KEY`, `CALENDAR_TOKEN_KEY_VERSION`, `CALENDAR_SYNC_INTERVAL_MINUTES` (15), `CALENDAR_SYNC_PAST_DAYS`, `CALENDAR_SYNC_FUTURE_DAYS` |
+| Email | `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS`, `EMAIL_FROM_NAME`, `SUPPORT_EMAIL` |
+| Gamification | `COINS_PER_MET_PERIOD`, `COINS_PER_FULL_ACHIEVEMENT`, `COINS_PER_CLEAN_DAY`, `COINS_MILESTONE_BONUS`, `STREAK_FREEZE_COST`, `MAX_FREEZES_PER_HABIT_WEEK`, `AT_RISK_ELAPSED_RATIO` |
+| Sync and limits | `SYNC_MAX_ENTRIES`, `TOMBSTONE_RETENTION_DAYS` (90), rate limit settings |
+| Storage | `EXPORT_STORAGE_PATH`, `EXPORT_LINK_TTL_HOURS` (72) |
+| Proxy | `PRODUCT_DOMAIN`, `ACME_EMAIL` |
+| Backups | `BACKUP_ENCRYPTION_KEY` (or age/GPG recipient), `BACKUP_REMOTE` (off-VPS destination), `BACKUP_RETENTION_DAYS` (30) |
+
+Frontend build variables (`VITE_*`) are public and listed in
+`kairo-front/docs/architecture.md`.
+
+## Backups
+
+- Daily `pg_dump` (custom format) at a low-traffic hour, compressed and
+  encrypted on the VPS before leaving it, copied to off-VPS storage, retention
+  30 days locally and remotely.
+- Export archives and media (none in the MVP besides exports) are not backed
+  up: exports are regenerable and expire in 72 hours.
+- The backup script logs success and failure; a failed backup creates an
+  alert (email through Brevo to the operator).
+
+## Restore
+
+1. Provision the Compose project with the same image digests.
+2. Restore the latest dump into an empty `db` (`pg_restore`), verify row
+   counts of `User`, `Habit`, `HabitLog`.
+3. Set `CALENDAR_TOKEN_ENCRYPTION_KEY` to the key version the dump expects;
+   without it, calendar connections become `reauth_required` and users
+   reconnect (data is not lost).
+4. Start `api`, run the health check, then `worker` and `beat`.
+5. Rehearse this procedure quarterly on `stg` and record the date in the
+   checkpoint.
+
+## Updates
+
+- OS and Docker security updates applied monthly (unattended upgrades for
+  security patches).
+- Application updates follow the git flow: `dev -> stg -> main`, `stg`
+  deploys to the staging project, `main` to production, by the CD workflows.
+- Database migrations run in the deploy script before the new `api` starts;
+  a migration that cannot be backward compatible is split across two
+  releases.
+
+## Monitoring (MVP level)
+
+- Health endpoint checked by the deploy script and by an external uptime
+  monitor (free tier).
+- Logs: Docker JSON logs with rotation; read with `docker compose logs`.
+- Disk, memory and backup status checked by a daily cron that emails a
+  summary.
+
+## Staging
+
+- Same Compose definition with a `stg` `.env`, separate database, separate
+  Google OAuth client (test mode) and Brevo sender, under a staging hostname
+  of `PRODUCT_DOMAIN`.
+- Staging holds no real user data; test accounts only.
+
+## Open items
+
+- Data center region (privacy document, international transfers).
+- Caddy versus Nginx (ADR 0007 records the default; the owner confirms).
+- Whether `stg` and `prod` share one VPS.
