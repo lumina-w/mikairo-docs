@@ -58,6 +58,8 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Added
 
+- 09-11-2026: visual design handoff in `docs/design/`, imported unchanged
+  from the design project "Kairo dirección visual primera entrega".
 - 09-11-2026: branches `dev` and `stg`; shared flow callers of `lumina-w/agents`
   (byte-identical), `ci.yml` with gitleaks, Dependabot for GitHub Actions;
   shared git flow text recopied from `@lumina-w/dev-standards` 0.6.2.
