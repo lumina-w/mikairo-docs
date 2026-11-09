@@ -70,7 +70,7 @@ flowchart LR
 | Threat | Category | Mitigation | MVP |
 |---|---|---|---|
 | IDOR: reading or writing another user's habit, log, session, report by id | Information disclosure, Tampering, Elevation | Every queryset scoped to `request.user`; object lookups answer 404 across users; UUID ids; tests for every endpoint with two users (SR-1, SR-2) | Yes |
-| Mass assignment of `user_id` or server fields through sync payloads | Tampering | Serializers whitelist writable fields; `user` always from the session; `server_seq`, `coins_granted`, `focus_seconds` server-computed | Yes |
+| Mass assignment of `user_id` or server fields through sync payloads | Tampering | Serializers whitelist writable fields; `user` always from the session; `change_seq`, results, coins and streaks server-computed | Yes |
 | Staff account abused to read user data | Information disclosure | Admin restricted by network (SSH tunnel) and `is_staff`; admin actions audited; no plaintext tokens or passwords visible | Yes |
 
 ### Offline sync
@@ -78,11 +78,11 @@ flowchart LR
 | Threat | Category | Mitigation | MVP |
 |---|---|---|---|
 | Forged `updated_at` far in the future to win every conflict forever | Tampering | Server caps `updated_at` to `now + 24 h`, flags `clock_skew`, replaces with server time (R13) | Yes |
-| Replay of a captured push | Tampering | Idempotent upsert by `client_id`; replay has no effect; TLS prevents capture in transit | Yes |
-| `client_id` collision across users to overwrite data | Tampering | Uniqueness is `(user, client_id)`; a foreign `client_id` creates a new row under the attacker only | Yes |
+| Replay of a captured push | Tampering | Idempotent upsert by the client-generated id plus `Idempotency-Key`; replay has no effect; TLS prevents capture in transit | Yes |
+| Reusing another user's log or session id to overwrite data | Tampering | The id is the primary key and every lookup is scoped to the session user; a foreign id answers `not_found` and never reveals that it exists | Yes |
 | Flooding the sync endpoint (huge batches) | Denial of service | `SYNC_MAX_ENTRIES` per push, payload size limit at the proxy, per-user rate limit (SR-7) | Yes |
 | Coin farming through back-dated logs | Tampering | Coins granted only when a period closes, by the server; retroactive edits create compensating transactions; coins per period capped (R18) | Yes |
-| Faking focus time by editing `focus_seconds` | Tampering | Server recomputes from timestamps; timestamps older than the session's own window are rejected; an implausible session (> 24 h) is rejected | Yes |
+| Faking focus time by editing `focused_seconds` | Tampering | `focused_seconds` is capped by `ended_at - started_at`; sessions longer than 24 h are rejected; only calendar-linked habits accept sessions; coins come from closed periods, never from a session directly | Yes |
 | Tombstone replay to resurrect deleted data | Tampering | Deletes compared by `updated_at` like any edit; purged tombstones answer `not_found` and the client drops the entry | Yes |
 
 ### Calendar integration
@@ -118,7 +118,7 @@ flowchart LR
 | Waitlist spam or abuse of the landing function | Denial of service, Tampering | Honeypot and minimum fill time, server validation, unique `(product, email)`, Vercel rate limits, no IP stored | Yes |
 | Enumeration of waitlist emails | Information disclosure | A repeated email answers the same success as a new one | Yes |
 | Email spoofing from the product domain | Spoofing | SPF, DKIM and DMARC on `PRODUCT_DOMAIN` through Brevo | Yes |
-| Missing audit trail | Repudiation | `AuditEvent` for security-relevant actions with hashed IP and user agent (SR-13) | Yes |
+| Missing audit trail | Repudiation | `AuditLog` for security-relevant actions with hashed IP and user agent (SR-13) | Yes |
 | Denial of service at the edge | Denial of service | Proxy rate limiting and body size limits; Celery queues isolated per kind so a flood of syncs does not block evaluations | Yes (basic) |
 
 ## Accepted risks (MVP)

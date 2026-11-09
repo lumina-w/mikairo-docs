@@ -2,163 +2,198 @@
 
 Last updated: 09-11-2026
 
-Readable summary of `openapi.yaml`, grouped by resource. Design only: no
-endpoint exists yet. All paths are under `/api/v1/`. Unless noted, every
-endpoint requires a session cookie, unsafe methods require `X-CSRFToken`, and
-every resource is scoped to the authenticated user (another user's id answers
-404). Errors follow RFC 9457 (`README.md`).
+Readable summary of `openapi.yaml`, the approved contract (schemas, examples,
+errors and permissions per operation live there). All paths are under
+`/api/v1/`. Unless noted:
+
+- **Auth**: session cookie; unsafe methods send `X-CSRFToken`.
+- **Permission**: owner only. Every query is scoped to the authenticated user
+  and another user's id answers `404 not_found` (SR-1).
+- **Errors**: RFC 9457 with a stable `code` (`README.md`). `401` and `429`
+  apply to every authenticated endpoint and are not repeated below.
+- **Pagination**: `page` = page number (`page`, `page_size`, max 100);
+  `cursor` = cursor (`cursor`, `limit`, max 200); `none` = unpaginated.
 
 ## Meta
 
-| Method | Path | Auth | Purpose |
-|---|---|---|---|
-| GET | `/health` | none | Liveness |
-| GET | `/meta` | none | App name, languages, Google sign-in enabled |
+| Method | Path | Auth | Pagination | Purpose | Main error codes |
+|---|---|---|---|---|---|
+| GET | `/health` | none | none | Liveness, no sensitive data | |
+| GET | `/meta/enums` | none | none | Units, frequencies, colors, milestone thresholds, limits, gamification settings | |
 
 ## Auth
 
-| Method | Path | Auth | Purpose | Notes |
-|---|---|---|---|---|
-| GET | `/auth/csrf` | none | CSRF token | |
-| POST | `/auth/register` | none | Create account, send verification | Always `202`, no enumeration; records policy version and sensitive data consent |
-| POST | `/auth/verify-email` | none | Confirm email with key | Signs in |
-| POST | `/auth/verify-email/resend` | none | Resend verification | Always `202` |
-| POST | `/auth/login` | none | Email and password login | `403` if unverified |
-| POST | `/auth/logout` | session | End session | |
-| POST | `/auth/password/forgot` | none | Send recovery email | Always `202` |
-| POST | `/auth/password/reset` | none | Set new password with key | Invalidates other sessions |
-| POST | `/auth/password/change` | session | Change password | Current password unless Google-only |
-| POST | `/auth/google/start` | none | Google sign-in URL | `openid email profile` |
-| GET | `/auth/google/callback` | none | OAuth callback | Redirects to the PWA |
-| GET | `/auth/sessions` | session | List active sessions | |
-| DELETE | `/auth/sessions` | session | Sign out everywhere else | |
-
-Rate limits: `auth` and `auth_account` scopes.
-
-## Account
-
-| Method | Path | Purpose | Rules |
-|---|---|---|---|
-| GET | `/me` | Current user | |
-| PATCH | `/me` | Display name, timezone, week start day, language, sensitive data consent | R1, R12 |
-
-## Categories
-
-| Method | Path | Purpose | Notes |
-|---|---|---|---|
-| GET | `/categories` | List | Cursor pagination |
-| POST | `/categories` | Create | Name unique per user (`409`) |
-| GET | `/categories/{id}` | Detail | |
-| PATCH | `/categories/{id}` | Update | |
-| DELETE | `/categories/{id}?reassign_to=` | Delete | `409` when it has habits and no `reassign_to` |
-
-## Habits
-
-| Method | Path | Purpose | Rules |
-|---|---|---|---|
-| GET | `/habits?status=&category=&type=` | List with current period summary | R3, R5, R10 |
-| POST | `/habits` | Create (with reminders, optional calendar link) | MVP item 3 |
-| GET | `/habits/{id}` | Detail | |
-| PATCH | `/habits/{id}` | Update; definition changes apply from the current period | R6 |
-| DELETE | `/habits/{id}` | Soft delete | R7 |
-| POST | `/habits/{id}/archive` | Manual archive | R8 |
-| POST | `/habits/{id}/unarchive` | Unarchive | R8 |
-| POST | `/habits/{id}/relink` | Relink an orphaned habit or convert to free | R14 |
-| GET | `/habits/{id}/evaluations?from=&to=` | Closed period evaluations | R3 to R6 |
-
-## Habit logs
-
-| Method | Path | Purpose | Rules |
-|---|---|---|---|
-| GET | `/habit-logs?habit=&from=&to=&source=` | List | |
-| POST | `/habit-logs` | Online check-in, upsert by `client_id` | R3, R4, R13 |
-| PATCH | `/habit-logs/{id}` | Edit (`409` when stale) | R13 |
-| DELETE | `/habit-logs/{id}` | Delete (tombstone) | |
-
-The PWA writes logs through `/sync/push`; these REST routes exist for
-completeness and tests.
-
-## Focus presets and sessions
-
-| Method | Path | Purpose | Rules |
-|---|---|---|---|
-| GET | `/focus-presets` | List | |
-| POST | `/focus-presets` | Create | |
-| PATCH | `/focus-presets/{id}` | Update | |
-| DELETE | `/focus-presets/{id}` | Delete; sessions keep their snapshot | |
-| GET | `/focus-sessions?habit=&from=&to=` | List | |
-| POST | `/focus-sessions` | Start (`422` if preconditions fail) | R15 |
-| GET | `/focus-sessions/{id}` | Detail | |
-| POST | `/focus-sessions/{id}/pause` | Pause at instant `at` | R16 |
-| POST | `/focus-sessions/{id}/resume` | Resume | R16 |
-| POST | `/focus-sessions/{id}/skip-break` | Skip the current break | R16 |
-| POST | `/focus-sessions/{id}/finish` | Finish, compute focus time, create logs | R16, R17 |
-
-## Calendar
-
-| Method | Path | Purpose | Notes |
-|---|---|---|---|
-| GET | `/calendar/connections` | List connections | Tokens never returned |
-| POST | `/calendar/connections` | Start OAuth (`calendar.readonly`, PKCE) | |
-| GET | `/calendar/connections/callback` | OAuth callback | Signed single-use state |
-| PATCH | `/calendar/connections/{id}` | Save calendar selection | Deselected calendars purged |
-| DELETE | `/calendar/connections/{id}` | Disconnect, revoke, purge cache | R14 |
-| GET | `/calendar/connections/{id}/calendars` | Calendars of the account | |
-| POST | `/calendar/connections/{id}/sync` | Manual sync | `calendar_sync` scope, 1/min |
-| GET | `/calendar/events?from=&to=&series=` | Cached events | |
-
-## Sync
-
-| Method | Path | Purpose | Rules |
-|---|---|---|---|
-| POST | `/sync/push` | Push outbox entries (max 500) | R13 |
-| GET | `/sync/pull?cursor=&limit=` | Changes since cursor | R13 |
-
-Protocol: `../architecture/offline-sync.md`.
-
-## Gamification
-
-| Method | Path | Purpose | Rules |
-|---|---|---|---|
-| GET | `/coins` | Balance and transactions | R18 |
-| GET | `/streak-freezes` | List | R19 |
-| POST | `/streak-freezes` | Buy one (`Idempotency-Key`) | R19 |
-| GET | `/milestones?status=` | List | R9 |
-| POST | `/milestones/{id}/seen` | Mark seen | R9 |
-
-## Reports
-
-| Method | Path | Purpose | Rules |
-|---|---|---|---|
-| GET | `/reports/week-header?date=` | Week number, range, localized label | R12 |
-| GET | `/reports/weekly` | List weekly reports | R11 |
-| GET | `/reports/weekly/{week_start}` | One report | R11 |
-| GET | `/reports/dashboard?range=week\|month\|quarter&anchor=` | Dashboard aggregates | R10, MVP item 12 |
-
-## Notices
-
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/notices?unread=` | In-app notices (archive, milestone, report ready, orphaned block, reauth required) |
-| POST | `/notices/{id}/read` | Mark read |
-
-## Import
-
-| Method | Path | Purpose | Rules |
-|---|---|---|---|
-| GET | `/imports/habits/template` | CSV template | R20 |
-| POST | `/imports/habits` | Upload (`validate`, `import_valid_rows`, `all_or_nothing`) | R20 |
-| GET | `/imports/habits/{id}` | Job status and per-row report | R20 |
-
-## Privacy
+`/auth/csrf` is a Kairo view. Every other path is served by django-allauth
+headless (`browser` client, mounted at `/api/v1/auth/`), with allauth's own
+envelope instead of RFC 9457 (`README.md`, "Authentication").
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| POST | `/privacy/exports` | session | Request export (`Idempotency-Key`) |
-| GET | `/privacy/exports/{id}` | session | Status |
-| GET | `/privacy/exports/{id}/download?token=` | session | Download archive (signed, single use, 72 h) |
-| POST | `/privacy/deletion` | session | Request deletion, email confirmation |
-| DELETE | `/privacy/deletion` | session | Cancel during the grace period |
-| POST | `/privacy/deletion/confirm` | none | Confirm with emailed key |
+| GET | `/auth/csrf` | none | CSRF cookie and token |
+| GET | `/auth/browser/v1/config` | none | Enabled login methods |
+| POST | `/auth/browser/v1/auth/signup` | none | Register (no enumeration; records consent) |
+| POST | `/auth/browser/v1/auth/login` | none | Login; verified email required; progressive lockout |
+| GET | `/auth/browser/v1/auth/session` | session | Current session |
+| DELETE | `/auth/browser/v1/auth/session` | session | Logout |
+| GET, POST | `/auth/browser/v1/auth/email/verify` | none | Inspect and confirm a verification key |
+| POST | `/auth/browser/v1/auth/email/verify/resend` | none | Resend verification (path confirmed against the pinned allauth version) |
+| POST | `/auth/browser/v1/auth/password/request` | none | Recovery email, same answer for unknown emails |
+| GET, POST | `/auth/browser/v1/auth/password/reset` | none | Inspect key and set the new password |
+| POST | `/auth/browser/v1/account/password/change` | session | Change password |
+| POST | `/auth/browser/v1/auth/reauthenticate` | session | Recent authentication, needed by `DELETE /me` |
+| POST | `/auth/browser/v1/auth/provider/redirect` | none | Start Google login (form post) |
+| GET | `/auth/accounts/google/login/callback/` | none | Google login callback |
+| GET, DELETE | `/auth/browser/v1/auth/sessions` | session | List sessions, end the others (SR-8) |
 
-Requirements: `../privacy/privacy-requirements.md`, SR-16.
+## Account
+
+| Method | Path | Pagination | Purpose | Main error codes | Rules |
+|---|---|---|---|---|---|
+| GET | `/me` | none | Current user | | |
+| PATCH | `/me` | none | Name, locale, timezone, week start day, theme, sensitive data consent | `validation_error`, `stale_update` | R1, R12 |
+| DELETE | `/me` | none | Delete the account: recent reauthentication plus `confirm_email`; purge after the grace period | `reauthentication_required`, `confirmation_mismatch` | |
+| POST | `/me/export` | none | Request an export (asynchronous, `Idempotency-Key`) | `idempotency_key_required` | |
+| GET | `/me/exports/{id}` | none | `202` status while pending, `200` ZIP when ready, `410` after 72 h | `not_found`, `export_expired` | |
+
+## Categories
+
+| Method | Path | Pagination | Purpose | Main error codes |
+|---|---|---|---|---|
+| GET | `/categories` | page | List | |
+| POST | `/categories` | | Create (name unique per user, palette color) | `validation_error`, `duplicate_name` |
+| GET | `/categories/{id}` | | Detail | `not_found` |
+| PATCH | `/categories/{id}` | | Update | `duplicate_name`, `stale_update` |
+| DELETE | `/categories/{id}?reassign_to=` | | Delete; habits move to `reassign_to` or become uncategorized | `validation_error`, `not_found` |
+
+## Habits
+
+| Method | Path | Pagination | Purpose | Main error codes | Rules |
+|---|---|---|---|---|---|
+| GET | `/habits?status=&kind=&category=&link_type=&search=` | page | List | | |
+| POST | `/habits` | | Create, with reminders | `validation_error`, `calendar_connection_required`, `calendar_series_invalid` | R3, R4, R6 |
+| GET | `/habits/{id}` | | Detail | `not_found` | |
+| PATCH | `/habits/{id}` | | Update; rule fields scheduled from the next period (`scheduled_config`); relink or unlink a calendar series | same as create, `stale_update` | R6, R14 |
+| DELETE | `/habits/{id}` | | Soft delete | `not_found` | R7 |
+| POST | `/habits/{id}/archive` | | Manual archive | `not_found` | R8 |
+| POST | `/habits/{id}/unarchive` | | Unarchive | `not_found` | R8 |
+| GET | `/habits/{id}/stats?period=week\|month\|quarter&anchor=` | none | Stats of a range | `validation_error` | R3 to R5 |
+| GET | `/habits/{id}/history?from=&to=` | page | Closed `PeriodResult`s | | R3, R6 |
+| GET | `/habits/{id}/reminders` | page | List reminders | | |
+| POST | `/habits/{id}/reminders` | | Add a reminder (max 10) | `validation_error` | |
+| PATCH | `/reminders/{id}` | | Update a reminder | `stale_update` | |
+| DELETE | `/reminders/{id}` | | Delete a reminder | `not_found` | |
+
+## Logs
+
+| Method | Path | Pagination | Purpose | Main error codes | Rules |
+|---|---|---|---|---|---|
+| GET | `/logs?from=&to=&habit=` | cursor | List (range required, max 366 days) | `validation_error` | |
+| POST | `/logs` | | Create with the client UUID; replay answers `200` | `checkin_already_logged`, `habit_tracked_by_sessions` | R1, R3, R4, R13, R16 |
+| PATCH | `/logs/{id}` | | Edit; re-evaluates closed periods | `stale_update` | R3, R5, R13 |
+| DELETE | `/logs/{id}` | | Tombstone | `not_found` | R13 |
+
+## Aggregated views
+
+One call per screen; all computed in the user's timezone.
+
+| Method | Path | Purpose | Rules |
+|---|---|---|---|
+| GET | `/today?date=` | Habits with today's and the period's progress, today's linked calendar blocks, week header, summary, wallet | R3, R4, R5, R8, R10, R12 |
+| GET | `/week?start=` | Grid of habits by day with counters | R2, R3, R12 |
+| GET | `/calendar/month?year=&month=` | Compliance of each day | R3, R4 |
+| GET | `/calendar/days/{date}` | Day detail: habits, logs, sessions, events | |
+
+## Sync
+
+| Method | Path | Purpose | Main error codes | Rules |
+|---|---|---|---|---|
+| POST | `/sync/push` | Batch of up to 500 log and session operations, `Idempotency-Key`; per item `applied`, `duplicate`, `conflict` or `rejected` | `payload_too_large`, `idempotency_key_required` | R13 |
+| GET | `/sync/pull?cursor=&limit=` | Changes since the cursor (categories, habits, reminders, logs, sessions, presets, period results, milestones, notifications), tombstones included | `invalid_cursor`, `sync_cursor_expired` | R13 |
+
+Protocol: `../architecture/offline-sync.md`.
+
+## Dashboard
+
+Common filters: `period=week|month|quarter`, `anchor=YYYY-MM-DD`,
+`category=<id>|none`, `kind=positive|negative`.
+
+| Method | Path | Purpose | Rules |
+|---|---|---|---|
+| GET | `/dashboard/summary` | KPIs: compliance, longest streak, habits at risk, coins, focus minutes | R5, R10, R18 |
+| GET | `/dashboard/habits` | Compliance per habit | |
+| GET | `/dashboard/categories` | Compliance per category | |
+| GET | `/dashboard/trend` | Weekly trend | |
+| GET | `/dashboard/heatmap?year=` | Day levels of the year | |
+| GET | `/dashboard/planned-vs-logged` | Planned versus focused minutes, timer and manual | R17 |
+| GET | `/dashboard/focus` | Focus minutes per habit and per category | R16 |
+
+## Calendar integration
+
+| Method | Path | Pagination | Purpose | Main error codes | Rules |
+|---|---|---|---|---|---|
+| GET | `/integrations/calendar` | none | Connection status (no tokens) | | |
+| POST | `/integrations/google-calendar/connect` | | Authorization URL (`calendar.readonly`, state, PKCE) | `calendar_already_connected` | |
+| GET | `/integrations/google-calendar/callback` | | OAuth callback, redirects to the PWA | | |
+| DELETE | `/integrations/google-calendar` | | Disconnect, revoke, delete the cache, break links | `not_found` | R14 |
+| GET | `/integrations/calendar/sources` | page | Calendars of the account | `not_found` | |
+| PATCH | `/integrations/calendar/sources/{id}` | | Include or exclude a calendar | `not_found` | R14 |
+| POST | `/integrations/calendar/sync` | | Manual sync, once per minute | `rate_limited` | |
+| GET | `/calendar/series?search=&source=` | page | Series to link habits | | |
+| GET | `/calendar/events?from=&to=&series=` | none | Cached instances (max 62 days) | `validation_error` | |
+
+## Focus
+
+| Method | Path | Pagination | Purpose | Main error codes | Rules |
+|---|---|---|---|---|---|
+| GET | `/focus/presets` | page | Defaults (read-only) and own presets | | |
+| POST | `/focus/presets` | | Create | `validation_error` | |
+| PATCH | `/focus/presets/{id}` | | Update | `preset_not_editable` | |
+| DELETE | `/focus/presets/{id}` | | Delete | `preset_not_editable` | |
+| GET | `/focus/sessions?from=&to=&habit=&status=` | cursor | List | | |
+| POST | `/focus/sessions` | | Start (timer) or record (manual); suggests the block in progress | `focus_calendar_not_connected`, `focus_habit_not_linked`, `focus_calendar_link_broken`, `focus_unit_not_time`, `focus_session_running`, `focus_seconds_exceed_duration` | R15, R16 |
+| PATCH | `/focus/sessions/{id}` | | Close, interrupt or edit | `focus_seconds_exceed_duration`, `stale_update` | R16 |
+| DELETE | `/focus/sessions/{id}` | | Tombstone | `not_found` | |
+| GET | `/focus/current-block?habit=` | none | Calendar instance in progress | `focus_habit_not_linked` | |
+
+## Gamification
+
+| Method | Path | Pagination | Purpose | Main error codes | Rules |
+|---|---|---|---|---|---|
+| GET | `/wallet` | none | Balance, available freezes, prices | | R18, R19 |
+| GET | `/wallet/transactions` | cursor | Coin transactions | | R18 |
+| POST | `/store/streak-freezes/purchase` | | Buy a freeze (`Idempotency-Key`) | `insufficient_coins` | R19 |
+| POST | `/habits/{id}/streak-freeze` | | Protect a closed, failed period within 48 h | `freeze_not_available`, `period_not_closed`, `period_not_failed`, `freeze_window_closed`, `period_already_protected` | R19 |
+
+## Notifications and milestones
+
+| Method | Path | Pagination | Purpose | Rules |
+|---|---|---|---|---|
+| GET | `/notifications?unread=` | cursor | In-app notifications | |
+| POST | `/notifications/{id}/read` | | Mark read | |
+| POST | `/notifications/read-all` | | Mark all read | |
+| GET | `/milestones?unseen=&habit=` | page | Milestones (revoked excluded) | R9 |
+| POST | `/milestones/{id}/seen` | | Mark seen | R9 |
+
+## Reports
+
+| Method | Path | Pagination | Purpose | Rules |
+|---|---|---|---|---|
+| GET | `/reports/weekly` | page | List | R11 |
+| GET | `/reports/weekly/{week_start}` | | One report | R11 |
+| POST | `/reports/weekly/{week_start}/read` | | Mark read | |
+
+## Import
+
+| Method | Path | Purpose | Main error codes | Rules |
+|---|---|---|---|---|
+| GET | `/imports/habits/template` | CSV template (`text/csv`) | | R20 |
+| POST | `/imports/habits` | Upload (multipart, 1 MB, 500 rows), validate, preview; creates nothing | `payload_too_large`, `unsupported_media_type`, `import_too_many_rows`, `import_invalid_encoding`, `import_invalid_header` | R20 |
+| POST | `/imports/{id}/confirm` | Create the habits (`mode = all` or `valid_only`) | `import_has_errors`, `import_expired`, `import_already_confirmed` | R20 |
+| GET | `/imports/{id}` | Job status and report | `not_found` | R20 |
+
+## Rate limit scopes
+
+`anon`, `user`, `sync`, `calendar_sync`, `calendar_connect`, `export`,
+`import`, `purchase`, `account_delete`, plus the allauth scopes (`login`,
+`login_failed`, `signup`, `confirm_email`, `reset_password`). Values:
+`README.md`.

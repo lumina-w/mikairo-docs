@@ -7,6 +7,16 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ## [Unreleased]
 
+### Changed
+
+- 09-11-2026: API contract closed for the backend build and approved by the
+  owner, with the coin values 5, 5 and 100:
+  `docs/api/openapi.yaml` rewritten (94 operations, schemas, examples, stable
+  error codes, permissions, pagination), `docs/api/endpoints.md`,
+  `docs/api/README.md`, `docs/data-model/erd.md` and the business rules
+  aligned with the backend brief; architecture, glossary, variables, MVP
+  scope, security and privacy texts updated to match; ADR 0012 accepted.
+
 ### Added
 
 - 09-11-2026: branches `dev` and `stg`; shared flow callers of `lumina-w/agents`

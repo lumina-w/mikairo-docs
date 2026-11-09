@@ -4,117 +4,116 @@ Last updated: 09-11-2026
 
 How the PWA and the API keep the user's data consistent across devices with
 intermittent connectivity. Implements rule R13 of
-`../product/business-rules.md`.
+`../product/business-rules.md`. Endpoint shapes: `../api/openapi.yaml`
+(`pushSync`, `pullSync`).
 
 ## Principles
 
-1. **The device is always writable.** Every write goes to IndexedDB first and
-   is rendered immediately.
-2. **Idempotent by construction.** Every client-created row carries a
-   `client_id` (UUID v4 generated on the device). The server upserts by
-   `(user, client_id)`.
-3. **Last-write-wins by `updated_at`.** The version with the latest
-   `updated_at` is kept. On equal values the server copy wins. Nothing is lost
-   silently: the losing version is returned as `rejected` and shown to the
-   user.
-4. **Ordered replay.** The outbox is replayed in insertion order so a log never
-   arrives before the habit it belongs to.
-5. **Cursor-based pull.** The client asks for everything that changed since its
-   last cursor; the server answers with rows ordered by a monotonic
-   `server_seq`.
+1. **Logs and sessions are always writable on the device.** Check-ins and
+   focus sessions go to IndexedDB first, render immediately and are queued in
+   the outbox.
+2. **Idempotent by construction.** A log or session is created with an `id`
+   generated on the device (UUID v4). The server upserts by `(user, id)`.
+3. **Last-write-wins by `updated_at`.** The newest `updated_at` is kept; on
+   equal values the server copy stays. Nothing is lost silently: the losing
+   version comes back as `conflict` with the server version.
+4. **Ordered replay.** The outbox is replayed in insertion order.
+5. **Cursor-based pull.** The client asks for every change since its cursor;
+   rows come ordered by `change_seq`, a monotonic sequence the server sets on
+   every insert, update and soft delete.
 
-## Synced entities
+## What syncs how
 
-| Entity | Created on device | Edited on device | Notes |
+| Entity | Written offline (push) | Pulled | Notes |
 |---|---|---|---|
-| `Category` | yes | yes | Name uniqueness checked on the server; a conflict returns 409 with the existing row |
-| `Habit` | yes | yes | Calendar link fields are server-validated against the cached events |
-| `Reminder` | yes | yes | Part of the habit payload |
-| `HabitLog` | yes | yes | `local_date`, `source`, `is_relapse`, `value` |
-| `FocusPreset` | yes | yes | |
-| `FocusSession` | yes | yes | Creates its `HabitLog`s on the server at finish; the client mirrors them locally with deterministic `client_id`s (session id + date) |
-| `StreakFreeze` | purchase only | no | Purchase is a server action (needs the coin balance); offline it is queued as a deferred action and may be refused |
-| `CoinTransaction`, `Milestone`, `WeeklyReport`, `HabitPeriodEvaluation`, `CalendarEventCache` | no | no | Server-generated, pull only |
+| `HabitLog` | yes | yes | Client id, `local_date`, `value`, `checkin_index`, `negative_status` |
+| `FocusSession` | yes | yes | Client id; full state (start, close, edit, delete) |
+| `Category`, `Habit`, `Reminder`, `FocusPreset` | no, edited online through REST | yes | The UI says when an edit needs the connection |
+| `PeriodResult`, `Milestone`, `Notification` | no | yes | Server-generated |
+| `CalendarEventInstance`, `WeeklyReport`, wallet | no | no | Read through their REST endpoints and cached by the client |
+| Streak freeze purchase and application, import | no | no | Online only |
 
 ## Endpoints
 
-Design only; definitions in `../api/openapi.yaml`.
-
-- `POST /api/v1/sync/push`: body `{ "device_id", "entries": [ { "entity",
-  "op": "upsert" | "delete", "client_id", "updated_at", "payload" } ] }`.
-  Response `{ "accepted": [...], "rejected": [...], "server_cursor" }`.
-  Each accepted item returns the server version (including server-set fields
-  such as `id`, `server_seq`); each rejected item returns `client_id`,
-  `reason` (`conflict_older`, `validation`, `not_found`, `forbidden`,
-  `clock_skew`) and, for conflicts, the winning `server_version`.
-- `GET /api/v1/sync/pull?cursor=<server_seq>&limit=<n>`: response
-  `{ "changes": [ { "entity", "op", "server_seq", "row" } ], "next_cursor",
-  "has_more" }`. Deletions are tombstones (`op: delete`) kept for 90 days.
-- Both require an authenticated session and are rate limited per user
-  (`../api/README.md`).
+- `POST /api/v1/sync/push` with `Idempotency-Key`: body
+  `{ "device_id", "operations": [ { "entity": "habit_log" | "focus_session", "op": "upsert" | "delete", "data": {...} } ] }`,
+  at most `SYNC_MAX_OPERATIONS` (500). For `upsert`, `data` is the full
+  resource with `id` and `updated_at`; for `delete`, `{ "id", "updated_at" }`.
+  Response `{ "results": [ { "index", "entity", "id", "status", "code", "errors", "clock_skew", "server_version" } ], "cursor" }`.
+- `GET /api/v1/sync/pull?cursor=<opaque>&limit=<n>`: response
+  `{ "changes": [ { "entity", "id", "op": "upsert" | "delete", "change_seq", "data" } ], "next_cursor", "has_more" }`.
+  Without a cursor it returns a full snapshot. Deletions are tombstones kept
+  `TOMBSTONE_RETENTION_DAYS` (90); an older cursor answers
+  `410 sync_cursor_expired` and the client starts over without a cursor.
 
 ## Push algorithm (server)
 
+Each operation runs in its own transaction; the batch never fails as a whole
+for item errors.
+
 ```mermaid
 flowchart TD
-    A[entry] --> B{updated_at > now + 24h?}
-    B -- yes --> C[replace with server time, flag clock_skew, continue]
-    B -- no --> D{row with client_id exists?}
+    A[operation] --> B{updated_at > now + 24h?}
+    B -- yes --> C[use server time, clock_skew = true]
+    B -- no --> D{row with this id?}
     C --> D
-    D -- no --> E[validate payload] --> F{valid?}
-    F -- yes --> G[insert, server_seq++] --> H[accepted]
-    F -- no --> I[rejected: validation]
-    D -- yes --> J{entry.updated_at > row.updated_at?}
-    J -- yes --> K[validate] --> L{valid?}
-    L -- yes --> M[update, server_seq++] --> H
-    L -- no --> I
-    J -- no --> N[rejected: conflict_older + server_version]
+    D -- belongs to another user --> R1[rejected: not_found]
+    D -- no --> E[validate with the same service as REST] --> F{valid?}
+    F -- yes --> G[insert, change_seq, re-evaluate closed periods] --> H[applied]
+    F -- no --> I[rejected: code + errors]
+    D -- yes --> J{compare updated_at}
+    J -- equal --> K[duplicate]
+    J -- older --> N[conflict + server_version]
+    J -- newer --> L[validate] --> M{valid?}
+    M -- yes --> O[update, change_seq, re-evaluate] --> H
+    M -- no --> I
 ```
 
-Deletes are soft (tombstone with `deleted_at`) and follow the same
-`updated_at` comparison. A delete older than a later edit is rejected as
-`conflict_older`.
+- Deletes set the tombstone (`is_deleted`) and follow the same comparison: a
+  delete older than a later edit is a `conflict`.
+- Validation is the same service the REST endpoints use, so the same codes
+  come back (`checkin_already_logged`, `habit_tracked_by_sessions`,
+  `focus_seconds_exceed_duration`, the R15 preconditions, `not_found` for a
+  soft-deleted habit).
+- An item that touches a closed period triggers its re-evaluation (R5): the
+  new `PeriodResult`, streak and milestones arrive in the next pull.
 
 ## Pull and reconciliation (client)
 
 1. After a push, pull from the stored cursor until `has_more` is false.
-2. For each change, write the server row into Dexie if its `updated_at` is
-   newer than the local one or the local row has no pending outbox entry; a
-   local row with a pending entry is left alone until its push resolves.
-3. Store the new cursor in `sync_state`.
-4. Recompute local evaluations for the affected dates; server evaluations
-   (`HabitPeriodEvaluation`) replace local estimates when present.
+2. Write each change into Dexie when it is newer than the local row or the
+   local row has no pending outbox entry; a row with a pending entry waits
+   for its push.
+3. Store `next_cursor`.
+4. Replace local period estimates with the pulled `PeriodResult`s.
 5. Emit a `data-synced` event so screens refresh.
 
 ## Triggers
 
-- App open, `online` event, after any local write (debounced 2 s while
-  online), every 5 minutes while the app is open, and before showing the
-  weekly report.
-- A failed push because of the network stops the run and keeps the outbox;
-  5xx and 429 back off exponentially (5 s doubling up to 10 min, 6 attempts
-  per run).
+- App open, the `online` event, after a local write (debounced 2 s while
+  online), every 5 minutes while open, before showing the weekly report.
+- A network failure stops the run and keeps the outbox; `5xx` and `429` back
+  off exponentially (5 s doubling to 10 min, 6 attempts per run).
 
 ## Edge cases
 
 | Case | Behavior |
 |---|---|
-| Same check-in sent twice (timeout then retry) | Same `client_id`: one row |
-| Same habit logged on two offline devices | Two `client_id`s: both rows kept and summed (R3) |
-| Same log edited on two devices | Latest `updated_at` wins; the other appears in the sync report with both values |
-| Device clock far ahead | `updated_at` replaced by server time, flagged `clock_skew`; the client corrects its local copy |
-| Device clock behind | Its edits may lose to a newer server version; shown in the report |
-| Habit deleted on device A, logged on device B offline | The log arrives for a soft-deleted habit: accepted and attached to the deleted habit (kept for export); the Today view does not show it |
-| Session across midnight | Two logs with deterministic `client_id`s, one per `local_date` |
+| Same check-in sent twice (timeout, retry) | Same id: `duplicate`, one row |
+| Same habit logged on two offline devices | Two ids, both kept and summed (R3), unless a uniqueness rule applies (same `checkin_index`, second log of a negative habit that day): the later one is `rejected` with `checkin_already_logged` |
+| Same log edited on two devices | Newest `updated_at` wins; the other is a `conflict` shown in the sync report |
+| Device clock far ahead | Server time used, `clock_skew = true`; the client corrects its copy |
+| Habit soft-deleted, then logs pushed for it | `rejected` with `not_found`; the client drops them and says so |
+| Session crossing midnight | One session; its seconds are attributed to each local date by overlap (R16) |
 | Account switch on the device | IndexedDB wiped after confirming when unsynced changes exist |
-| Outbox older than 90 days (tombstone retention) | Push still works for upserts; a delete of a row the server already purged answers `not_found` and the client drops it |
+| Cursor older than tombstone retention | `410 sync_cursor_expired`, full pull without cursor |
 
 ## Security
 
-- `device_id` is an opaque random identifier per installation, used only for
-  diagnostics and rate limiting; it carries no personal data.
-- The server never trusts `user` from the payload; the session decides.
-- Payload size and entry count per push are capped (`SYNC_MAX_ENTRIES`,
-  default 500); oversized pushes are split by the client.
-- Threats and mitigations: `../security/threat-model.md` (offline sync
-  section).
+- `device_id` is an opaque random identifier per installation, for
+  diagnostics only; no personal data.
+- The server never trusts `user` from the payload; the session decides. An id
+  owned by another user answers `not_found` and never reveals ownership.
+- Payload size and operation count are capped; the client splits large
+  outboxes.
+- Threats and mitigations: `../security/threat-model.md` (offline sync).

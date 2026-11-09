@@ -29,7 +29,7 @@ classDiagram
         +sync_events(token_set, calendar_id, sync_token) SyncResult
     }
     class GoogleCalendarProvider {
-        +key = "google_calendar"
+        +key = "google"
     }
     class MicrosoftCalendarProvider {
         <<Phase 2>>
@@ -49,8 +49,9 @@ classDiagram
 
 - Providers live in `integrations/calendar/providers/<key>.py` and are
   registered in a dict keyed by `CalendarConnection.provider`.
-- The core (`habits`, `sessions`, `reports`) only knows `CalendarConnection`
-  and `CalendarEventCache`; it never imports a provider module.
+- The core (`habits`, `focus`, `reports`) only knows `CalendarConnection`,
+  `CalendarSource`, `CalendarEventSeries` and `CalendarEventInstance`; it
+  never imports a provider module.
 - Adding a provider means a new module, a new `provider` choice and its OAuth
   app configuration. No change to habits, sessions or sync.
 
@@ -61,17 +62,17 @@ sequenceDiagram
     participant PWA
     participant API
     participant Google
-    PWA->>API: POST /api/v1/calendar/connections (provider=google_calendar)
-    API->>API: create state (signed, 10 min), PKCE verifier
+    PWA->>API: POST /api/v1/integrations/google-calendar/connect
+    API->>API: create state (signed, single use, bound to the session, 10 min), PKCE verifier
     API-->>PWA: authorization_url
     PWA->>Google: redirect, user consents (calendar.readonly)
     Google-->>PWA: redirect to callback with code + state
-    PWA->>API: GET /api/v1/calendar/connections/callback?code&state
+    PWA->>API: GET /api/v1/integrations/google-calendar/callback?code&state
     API->>Google: exchange code (+ PKCE verifier)
     Google-->>API: access_token, refresh_token, expiry
-    API->>API: encrypt tokens, store CalendarConnection(status=active)
-    API->>Google: list calendars
-    API-->>PWA: connection + calendars to select
+    API->>API: check scopes, encrypt tokens (MultiFernet), store CalendarConnection(status=active)
+    API->>Google: list calendars, store CalendarSource rows (primary included)
+    API-->>PWA: redirect to the PWA settings with result=connected
 ```
 
 - Scopes: `https://www.googleapis.com/auth/calendar.readonly` only. When
@@ -86,68 +87,82 @@ sequenceDiagram
 
 ## Token storage
 
-- `CalendarConnection.access_token_enc` and `refresh_token_enc` are encrypted
-  with an application key from the environment
-  (`CALENDAR_TOKEN_ENCRYPTION_KEY`), authenticated encryption, with a key
-  version column to allow rotation by re-encrypting in a task.
+- `CalendarConnection.access_token` and `refresh_token` are encrypted with
+  `cryptography`'s `MultiFernet` built from `CALENDAR_TOKEN_KEYS` (comma
+  separated, newest first): new values use the first key, old values still
+  decrypt with the others, and a task re-encrypts everything with the newest
+  key before an old one is removed.
 - Tokens are never serialized to the API, never logged, never sent to the
-  client. The client sees `status`, `provider`, `account_email` (masked
-  locally), `selected calendars` and `last_sync_at`.
-- Refresh happens server-side when `expires_at` is near; a refresh failure
-  with `invalid_grant` sets `status = reauth_required` and creates an in-app
-  notice.
+  client. The client sees `status`, `provider`, `account_email`, `scopes`,
+  `last_synced_at`, `last_error` (a stable code) and the sources.
+- Refresh happens server-side when `token_expires_at` is near; a refresh
+  failure with `invalid_grant` sets `status = error`,
+  `last_error = invalid_grant` and creates a `calendar_sync_error`
+  notification.
 
 ## Calendar selection
 
-- After connecting, the API lists the account's calendars; the user picks
-  which to include (`CalendarConnection.selected_calendar_ids`). Only selected
-  calendars are synced and cached.
-- Deselecting a calendar deletes its cached events and marks habits linked to
-  blocks of that calendar as `orphaned` (R14), after a confirmation that lists
-  them.
+- After connecting, the API stores one `CalendarSource` per calendar of the
+  account; the primary one starts `included`, the others excluded. The user
+  toggles `included` (`PATCH /api/v1/integrations/calendar/sources/{id}`).
+  Only included sources are synced and cached.
+- Excluding a source deletes its cached series and instances and sets
+  `calendar_link_broken` on the habits linked to its series (R14), after a
+  confirmation in the UI that lists them.
 
 ## Incremental sync
 
 - Celery task every 15 minutes per active connection
-  (`background-jobs.md`), plus a manual "Sync now" button that enqueues the
-  same task with a per-user throttle (one manual sync per minute).
-- Per selected calendar, call `events.list` with the stored `syncToken`; on
-  the first sync, a bounded window (`CALENDAR_SYNC_PAST_DAYS` default 30,
-  `CALENDAR_SYNC_FUTURE_DAYS` default 90) with `singleEvents=true` so
-  recurring series are expanded into instances, keeping `recurringEventId`.
-- Apply the result to `CalendarEventCache`: upsert changed instances, delete
-  cancelled ones, store `next_sync_token` on the connection per calendar.
-- On `410 Gone` (expired token), drop the cached events of that calendar and
-  run a full sync again.
-- Respect rate limits: exponential backoff on 403 `rateLimitExceeded` and 429.
+  (`background-jobs.md`), plus a manual sync
+  (`POST /api/v1/integrations/calendar/sync`) that enqueues the same task,
+  at most once per minute per user.
+- Per included source, call `events.list` with its `sync_token`; on the first
+  sync, the moving window (`CALENDAR_WINDOW_PAST_DAYS` 30,
+  `CALENDAR_WINDOW_FUTURE_DAYS` 60) with `singleEvents=true` so recurring
+  series are expanded into instances, keeping `recurringEventId`.
+- Apply the result: upsert `CalendarEventSeries` (the recurring event, or the
+  single event itself) and `CalendarEventInstance`, mark cancelled instances,
+  drop instances that left the window, store the new `sync_token` only after
+  a successful apply.
+- A linked series no longer returned gets `is_active = false` and breaks its
+  habits' links with a `calendar_link_broken` notification (R14); a series
+  that comes back clears the flag.
+- On `410 Gone` (expired sync token), drop the source's cache and run a full
+  sync again.
+- Retries with exponential backoff on `403 rateLimitExceeded`, `429` and
+  `5xx`; a permanent failure sets `status = error` with a stable
+  `last_error` and a `calendar_sync_error` notification.
 
 ## Event cache
 
-`CalendarEventCache` holds only what the product needs: provider event id,
-recurring series id, calendar id, title, start, end, all-day flag, status and
-the raw `updated` timestamp. No attendees, no description, no attachments,
-no location. The title is personal data and is treated as such
-(`../privacy/privacy-requirements.md`).
+`CalendarEventSeries` and `CalendarEventInstance` hold only what the product
+needs: external ids, title, recurrence text, start, end, all-day flag and
+status. No attendees, description, attachments or location. Titles are
+personal data and are treated as such (`../privacy/privacy-requirements.md`).
 
-## Linking habits to blocks
+## Linking habits to series
 
-- A habit with `link_mode = calendar` points at either a single event
-  (`linked_event_id`) or a recurring series (`linked_series_id`). The UI
-  offers upcoming cached instances grouped by series.
-- `linked_block_status`: `active`, `orphaned` (R14) or `relinked` history.
-- Sessions attach to the cached instance in progress at `started_at` when its
-  series or id matches the habit's link (R16).
+- A habit with `link_type = calendar` points at one `CalendarEventSeries`
+  (`calendar_series`), recurring or single, of an included source.
+  `GET /api/v1/calendar/series` lists the candidates with their next
+  instance.
+- `calendar_link_broken` flags a habit whose series disappeared (R14);
+  relinking is a `PATCH /api/v1/habits/{id}` with another `calendar_series`,
+  and `link_type = free` unlinks it.
+- Sessions suggest the instance of the habit's series in progress at
+  `started_at` (R16). Planned hours are the durations of the series'
+  non-cancelled, non-all-day instances (R17).
 
 ## Disconnect
 
-- `DELETE /api/v1/calendar/connections/{id}`: revoke the token with the
-  provider (best effort), delete cached events, set habits linked to its
-  blocks to `orphaned`, delete the connection row. Sessions already logged
-  are untouched.
+- `DELETE /api/v1/integrations/google-calendar`: revoke the token with the
+  provider (best effort), delete sources, series and instances, set
+  `calendar_link_broken` on linked habits, delete the connection row.
+  Sessions and logs stay. `AuditLog` `calendar_disconnect`.
 
 ## Phase 2 readiness (documented, not built)
 
-- Microsoft Calendar: same interface; `syncToken` maps to Graph delta links.
+- Microsoft Calendar: same interface; `sync_token` maps to Graph delta links.
 - Google Fit: not a calendar, but the same OAuth shape and token storage; it
-  would feed `HabitLog`s with `source = integration`. The `source` enum is
-  defined with room for it now (`manual`, `session`; `integration` reserved).
+  would feed `HabitLog`s with a new `source` value added then (`manual` and
+  `quick` exist today).

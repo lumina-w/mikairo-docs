@@ -2,115 +2,91 @@
 
 Last updated: 09-11-2026
 
-The pomodoro-style focus session module. Implements MVP item 11 and rules R15,
-R16 and R17 of `../product/business-rules.md`.
+The pomodoro-style focus session module (`focus` app). Implements MVP item 11
+and rules R15, R16 and R17 of `../product/business-rules.md`. Endpoints:
+`/focus/*` in `../api/openapi.yaml`.
 
-## Preconditions
+## Preconditions (R15)
 
 - An active `CalendarConnection` for the user.
-- A habit with `link_mode = calendar`, `linked_block_status = active`, unit
-  `minutes` or `hours`, status active or archived.
+- A habit with `link_type = calendar`, `calendar_link_broken = false`, unit
+  `minutes` or `hours`, active or archived, not deleted.
+- No other `in_progress` session of the user.
 - Validated twice: the client disables the start action and explains why; the
-  server answers `422` with a problem detail (`type: .../session-precondition`)
-  listing the failed precondition. Free habits never pass.
+  server answers `422` (`focus_calendar_not_connected`,
+  `focus_habit_not_linked`, `focus_calendar_link_broken`,
+  `focus_unit_not_time`) or `409 focus_session_running`.
 
 ## Presets
 
-`FocusPreset`: `name`, `work_minutes`, `break_minutes`, `cycles` (optional,
-null means open-ended), `long_break_minutes` (optional), `long_break_every`
-(cycles between long breaks, optional). Two presets are created for each
-user **on first use of the module, on request**, not as default data: the
-Sessions view offers "25/5" and "50/10" as suggestions and creates the row
-only when the user picks one. Custom presets are unlimited.
+`FocusPreset`: `name`, `work_minutes`, `break_minutes`, `cycles`,
+`long_break_minutes` (optional, taken after the last cycle). Two global
+read-only defaults (`user = null`) exist from a data migration: "25/5" (25, 5,
+4 cycles) and "50/10" (50, 10, 2 cycles). Editing or deleting them answers
+`403 preset_not_editable`. Custom presets are unlimited. A session stores a
+copy of the configuration it used (`config`), so changing a preset never
+changes history.
 
-## State machine
+## Lifecycle
 
 ```mermaid
 stateDiagram-v2
-    [*] --> idle
-    idle --> working: start
-    working --> paused: pause
-    paused --> working: resume
-    working --> on_break: work interval ends
-    on_break --> working: break ends or skip break
-    on_break --> paused: pause
-    working --> finished: finish
-    paused --> finished: finish
-    on_break --> finished: finish
-    finished --> [*]
+    [*] --> in_progress: POST /focus/sessions (source timer)
+    in_progress --> completed: PATCH status completed
+    in_progress --> interrupted: PATCH status interrupted
+    [*] --> completed: POST /focus/sessions (source manual)
+    completed --> completed: PATCH edit
+    interrupted --> interrupted: PATCH edit
 ```
 
-- `start` records `started_at` (UTC), the preset snapshot (work, break,
-  cycles, long break) and, when a cached calendar instance of the linked
-  series is in progress, its `calendar_event_id`.
-- `pause` and `resume` append to `pauses` (list of `{paused_at, resumed_at}`);
-  the client stores them in Dexie immediately.
-- The work interval end and the break end are computed from timestamps: the
-  client schedules a local notification for the computed instant and, when
-  the app regains focus, compares `now` with the expected transitions to catch
-  up (R16).
-- `finish` sets `ended_at` and computes `focus_seconds`.
+- **Start** (`source = timer`): the client sends its UUID, the habit, the
+  preset or config and `started_at`. The response returns the session and,
+  when an included instance of the habit's series is in progress at
+  `started_at`, `suggested_event_instance`; the client attaches it with
+  `event_instance` (on start or on close). `GET /focus/current-block?habit=`
+  answers the same question before starting.
+- **Pause, resume, skip break** happen on the client only: it keeps the pause
+  history in Dexie and derives the timer from timestamps, never from an
+  interval counter, so a backgrounded tab, a locked phone or an offline device
+  show the right time when they resume.
+- **Close**: `PATCH` with `status` `completed` (planned cycles done) or
+  `interrupted` (stopped early), `ended_at`, `focused_seconds` and
+  `cycles_completed`. Both statuses keep their focused seconds.
+- **Manual** (`source = manual`): one `POST` with `started_at`, `ended_at`
+  and `focused_seconds`; status `completed`.
+- Offline, every step is an outbox operation of `/sync/push` with the full
+  session state.
 
-## Focus time computation
+## Focus time (R16)
 
-```
-focus_seconds = sum over work intervals of (interval_end - interval_start)
-                minus pauses that overlap each work interval
-```
+- The client computes `focused_seconds` = work intervals actually elapsed,
+  minus pauses; breaks never count and skipping a break adds nothing.
+- The server accepts it when `0 <= focused_seconds <= ended_at - started_at`
+  and the session lasts at most 24 hours; otherwise
+  `focus_seconds_exceed_duration` or `validation_error`.
+- The time of a linked habit measured in minutes or hours is the sum of its
+  sessions (timer and manual); `HabitLog`s are refused on such a habit
+  (`habit_tracked_by_sessions`).
+- A session crossing local midnight counts on each local date in proportion
+  to the wall-clock overlap of `[started_at, ended_at]` with that date, the
+  rounding remainder going to the last date.
 
-- Breaks never count. Skipping a break shortens the session, it adds no focus.
-- A session finished during a break counts the completed work intervals only.
-- The value is computed identically on the client (for immediate display) and
-  on the server (authoritative, from the stored timestamps). A mismatch over
-  60 seconds is logged for diagnostics and the server value is kept.
-
-## Logging into the habit
-
-At `finish` (or when the server receives a finished session through sync), the
-server creates or updates `HabitLog`s with `source = session`:
-
-- One log per `local_date` the session touched (split at the user's local
-  midnight, R16 edge case), `client_id` derived deterministically from
-  `(session.client_id, local_date)` so retries never duplicate.
-- Value in the habit unit: minutes, or hours with two decimals.
-- The day's sessions add up through the normal period value sum (R3).
-
-Example: habit "Deep work", minimum 2 h, target 4 h. Two sessions of 75 focus
-minutes log 2.5 h: met, not fully achieved.
-
-Manual logs on the same habit are allowed with `source = manual` and shown
-separately in the dashboard (planned versus logged, session versus manual).
+Example: habit "Deep work", minimum 2 h, target 4 h. Two sessions of 75
+focused minutes give 2.5 h: `met_minimum`, not `met_target`.
 
 ## Notifications
 
 - End of work and end of break: local notification with sound and vibration
-  (Notifications API + Vibration API when available), scheduled by the client
-  from the computed transition instants.
-- iOS limitations, to be stated in the app and the landing FAQ: notifications
-  require the PWA installed to the home screen (iOS 16.4+), and background
-  timers are not guaranteed; when the app is reopened it catches up from the
-  timestamps, so no focus time is lost even if the alert did not fire.
+  (Notifications API and Vibration API when available), scheduled by the
+  client from the computed instants.
+- iOS limitations, stated in the app and the landing FAQ: notifications need
+  the PWA installed (iOS 16.4+) and background timers are not guaranteed;
+  reopening the app catches up from the timestamps, so no focus time is lost.
 - Server push is Phase 2 and is only listed in `../ROADMAP.md`.
 
-## Offline behavior
+## Dashboard and report contributions (R17)
 
-- Every action writes to Dexie and the outbox; the running session survives a
-  reload (persisted state) and an offline period (timestamps).
-- A session finished offline syncs later; the server recomputes
-  `focus_seconds` from the timestamps and creates the logs.
-- Two devices cannot run the same session: a session belongs to the device
-  that started it (`device_id`); the other device sees it read-only once
-  synced.
-
-## Data
-
-`FocusSession` fields are listed in `../data-model/erd.md`. The preset
-snapshot is copied onto the session so editing or deleting a preset never
-changes history.
-
-## Dashboard contributions
-
-- Focus minutes per habit and per category (sum of `focus_seconds` by
-  `local_date`).
-- Planned hours (duration of linked cached calendar blocks in the period)
-  versus logged hours, split by source.
+- Focus minutes per habit and per category (`/dashboard/focus`).
+- Planned minutes (non-cancelled, non-all-day instances of the habit's series)
+  versus focused minutes split `timer` and `manual`
+  (`/dashboard/planned-vs-logged`, weekly report).

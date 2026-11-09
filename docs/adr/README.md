@@ -17,3 +17,4 @@ decision, consequences, alternatives considered. Dates are `DD-MM-YYYY`.
 | [0009](0009-mvp-before-phase-2.md) | No Phase 2 work before the MVP is complete | Accepted |
 | [0010](0010-session-auth-httponly-cookies.md) | Session authentication with httpOnly cookies and CSRF (django-allauth) | Accepted |
 | [0011](0011-four-repositories-shared-standards.md) | Four repositories mirroring the TerraCore layout and the Lúmina W shared standards | Accepted |
+| [0012](0012-contract-first-backend-baseline.md) | Contract-first API and backend baseline | Accepted |

@@ -38,22 +38,22 @@ Last updated: 09-11-2026
 
 ## Gamification parameters
 
-Server configuration values, never hardcoded (rules R18 and R19 of
-`product/business-rules.md`).
+Server settings, never hardcoded (rules R18 and R19 of
+`product/business-rules.md`). Values confirmed by the owner with the contract
+approval (09-11-2026).
 
 | Variable | Value | Status |
 |---|---|---|
-| `COINS_PER_MET_PERIOD` | 5 | Final (09-11-2026) |
-| `COINS_PER_FULL_ACHIEVEMENT` | 5 | Final (09-11-2026) |
-| `COINS_PER_CLEAN_DAY` | 5 | Final (09-11-2026) |
-| `COINS_MILESTONE_BONUS` | 5 | Final (09-11-2026) |
-| `STREAK_FREEZE_COST` | 100 | Final (09-11-2026) |
-| `MAX_FREEZES_PER_HABIT_WEEK` | 1 | Default proposed in the documentation |
+| `COINS_PER_MINIMUM` | 5 | Final (09-11-2026) |
+| `COINS_PER_TARGET` | 5 (extra on top of the minimum) | Final (09-11-2026) |
+| `STREAK_FREEZE_PRICE` | 100 | Final (09-11-2026) |
+| `STREAK_FREEZE_WINDOW_HOURS` | 48 | Final (contract 09-11-2026) |
 | `AT_RISK_ELAPSED_RATIO` | 0.7 | Default proposed in the documentation |
 
-"5 coins per rule" means each coin rule of R18 grants 5 coins: a met period,
-the extra for reaching the target, a clean day of a negative habit and a
-milestone.
+Removed by the contract of 09-11-2026: `COINS_PER_CLEAN_DAY` (a clean period
+of a negative habit is a met minimum), `COINS_MILESTONE_BONUS` (milestones
+earn no coins) and `MAX_FREEZES_PER_HABIT_WEEK` (freezes are applied by the
+user, one per period).
 
 ## Repositories
 

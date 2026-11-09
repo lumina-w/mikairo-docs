@@ -20,9 +20,13 @@ it meets `quality/definition-of-done.md`.
       shared workflow callers of `lumina-w/agents` (added 09-11-2026), default
       branch `dev`, branch protection from `@lumina-w/dev-standards`, secrets
       (`PROMOTE_TOKEN`, `DEV_STANDARDS_DEPLOY_KEY`, `GITLEAKS_LICENSE`)
+- [x] API contract approved: `api/openapi.yaml`, `api/endpoints.md`,
+      `data-model/erd.md` (approved by the owner 09-11-2026)
 - [ ] `kairo-back`: Django project skeleton, apps of
       `architecture/backend-modules.md`, settings per environment, Docker
-      files, CI caller (`shared-ci-django.yml`), `.env.example`
+      files, CI (ruff, mypy, pytest with Postgres and Redis, pip-audit,
+      bandit, schema contract test), `.env.example`, `accounts` with full
+      authentication
 - [ ] `kairo-front`: Vite + React + TypeScript skeleton with pnpm, Tailwind,
       vite-plugin-pwa, Dexie schema, react-i18next, CI caller
       (`shared-ci-vite-react.yml`) (waits for the visual design)
@@ -40,7 +44,7 @@ it meets `quality/definition-of-done.md`.
 - [ ] 3. Habits: types, link modes, units, minimum and target, frequencies,
       multiple logs, reminders (local notifications), archive status
 - [ ] 4. Offline logging: Dexie tables, outbox, `/sync/` push and pull,
-      `client_id` idempotency, last-write-wins, sync report
+      client-UUID idempotency, last-write-wins, sync report
 - [ ] 5. Compliance rules R1 to R6
 - [ ] 6. Automatic archive (R8)
 - [ ] 7. Milestones (R9)

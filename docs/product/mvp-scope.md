@@ -39,31 +39,36 @@ Acceptance criteria:
 
 Acceptance criteria:
 
-- Name is required and unique per user (case-insensitive); color is a hex
-  value.
-- Deleting a category with habits is refused until the habits are moved or the
-  user confirms reassignment to "Uncategorized" (a category the user creates or
-  the app offers on confirmation; it is not default data).
+- Name is required (max 40) and unique per user (case-insensitive); color is
+  a code of the allowed palette (`GET /meta/enums`).
+- Deleting a category moves its habits to the category the user picks
+  (`reassign_to`) or leaves them uncategorized; a habit's category is
+  optional.
 
 ## 3. Habits
 
-- No limit on count. Type positive or negative. Short title and description.
-  Category. Link mode `calendar` or `free`. Unit `minutes`, `hours`,
-  `liters`, `grams`, `times` or `check`. Minimum and target. Frequency daily,
-  weekly or monthly with specific weekdays or "X times per period". One or
-  several logs per day. One or several reminder times. Status active or
+- No limit on count. Kind positive or negative. Title (max 60) and
+  description. Optional category. Link type `calendar` or `free`. Unit
+  `check`, `times`, `minutes`, `hours`, `liters`, `milliliters` or `grams`.
+  Minimum and optional target. Frequency daily (optionally on specific
+  weekdays), weekly or monthly (optionally "X times per period"). One or
+  several check-ins per day. One or several reminder times. Status active or
   archived.
 
 Acceptance criteria:
 
-- A positive habit requires unit, minimum and target with target >= minimum;
-  unit `check` fixes minimum = target = 1.
-- A negative habit has no minimum or target; its unit is implicit (clean
-  days).
-- A `calendar` habit requires a calendar connection and a selected block or
-  recurring series; a `free` habit has none.
-- Frequency `daily` accepts a set of weekdays (default all); `weekly` and
-  `monthly` accept either a weekday set or a count "X times per period".
+- A positive habit requires unit and minimum; the target is optional and >=
+  minimum. For unit `check`, minimum and target count check-ins and
+  `checkins_per_day` sets the daily slots.
+- A negative habit uses unit `check` with a clean or relapse status per day
+  and has no minimum or target.
+- A `calendar` habit requires an active calendar connection and a calendar
+  series (recurring or single event); a `free` habit has none.
+- Frequency `daily` accepts schedule days (default all); `weekly` and
+  `monthly` accept "X times per period". Specific weekdays of a weekly habit
+  are a daily habit with schedule days.
+- Changing minimum, target, unit or frequency applies from the next period
+  (rule R6).
 - Reminders are local notifications at the configured times in the user's
   timezone; they are configured on the habit and fired by the client. Server
   push is Phase 2.
@@ -76,6 +81,8 @@ Acceptance criteria:
 - Every log carries a client-generated UUID so sync is idempotent.
 - Conflict resolution: last-write-wins by `updated_at`.
 - Charts and sync refresh when the connection returns.
+- Categories, habits, reminders and presets are edited online and pulled
+  for offline reading; the UI says when an edit needs the connection.
 
 Acceptance criteria:
 
@@ -90,8 +97,8 @@ Acceptance criteria:
 
 ## 5. Compliance rules
 
-- Positive habit: met when the logged value reaches the minimum; fully
-  achieved when it reaches the target.
+- Positive habit: meets the minimum when the logged value reaches it, and the
+  target when it reaches the target.
 - Negative habit: each day is clean or has a relapse; the streak counts days
   since the last relapse.
 - Streaks count in the habit's frequency unit.
@@ -112,12 +119,13 @@ archives at most once per habit and notifies in-app.
 - In-app congratulation and motivation messages at 7, 14, 30, 90, 180 and
   365 days, for positive and negative habits.
 
-Acceptance criteria: rule R9; each milestone is created once per habit and
-threshold, in both languages, and shown on the next app open.
+Acceptance criteria: rule R9; each milestone is created once per habit,
+threshold and streak, in both languages, and shown on the next app open.
 
 ## 8. Weekly report
 
-- Generated in-app on the last day of the user's week, by their week start day.
+- Generated in-app when the user's week closes (local midnight after its last
+  day), by their week start day.
 - Details each habit against its minimum. Example: "Water: minimum 1.5 L,
   average 1.6 L, met. Quit smoking: 5 of 7 days."
 
@@ -152,21 +160,25 @@ the cached events; rule R14 for orphaned blocks.
 ## 11. Sessions module (pomodoro)
 
 - Requires a connected calendar.
-- Choosing a habit linked to a calendar block is mandatory, validated on the
-  client and the server. Free habits never have sessions.
-- Presets 25/5 and 50/10 plus custom (work, break, cycles, optional long
-  break).
-- Actions: start, pause, resume, skip break, finish.
+- Choosing a habit linked to a calendar series, measured in minutes or hours,
+  is mandatory, validated on the client and the server. Free habits never
+  have sessions.
+- Read-only presets 25/5 and 50/10 plus custom ones (work, break, cycles,
+  optional long break).
+- Actions: start, pause, resume, skip break (on the device), finish or
+  interrupt (sent to the server).
 - Only real focus minutes count, even if the session is interrupted. The timer
   is computed from the start timestamp (not with intervals) so it survives the
   background and offline mode.
-- The day's sessions add up into the habit's log. Example: minimum 2 h, target
+- The habit's time is the sum of its sessions. Example: minimum 2 h, target
   4 h; two sessions of 1 h 15 min meet the minimum.
-- If a calendar block is in progress, the session is associated with it.
+- If a calendar block of the habit's series is in progress, the server
+  suggests it and the session is associated with it.
 - Local notification with sound and vibration at the end of work and of break.
   iOS limitations documented: the PWA must be installed and background alerts
   are not guaranteed.
-- Manual logging is allowed with source `manual`; source `session` is preferred.
+- Manual time is a session with source `manual`; source `timer` is
+  preferred.
 
 Acceptance criteria: `../architecture/sessions-module.md`, rules R15 to R17.
 
@@ -213,8 +225,10 @@ language.
 
 - Coins for meeting habits.
 - A streak freeze purchasable with coins that saves one missed period.
-- Coin amounts and the freeze price are configurable parameters: 5 coins per
-  coin rule and 100 coins per streak freeze (`../VARIABLES.md`).
+- Coin amounts and the freeze price are configurable settings
+  (`COINS_PER_MINIMUM` 5, `COINS_PER_TARGET` 5, `STREAK_FREEZE_PRICE` 100,
+  `../VARIABLES.md`). A freeze is applied by the user to a closed,
+  failed period within 48 hours.
 
 Acceptance criteria: rules R18 and R19; every coin movement is a
 `CoinTransaction`; parameters live in server configuration, not in code.
@@ -226,8 +240,9 @@ Acceptance criteria: rules R18 and R19; every coin movement is a
   prepared for GDPR.
 
 Acceptance criteria: `../privacy/privacy-requirements.md`; export is a
-downloadable archive (JSON plus CSV) produced by a background job; deletion is
-confirmed by email, removes the user's data and revokes calendar tokens within
+downloadable archive (JSON plus CSV) produced by a background job; deletion
+requires a recent reauthentication and typing the account email, revokes
+calendar tokens at once and removes the user's data within
 the documented window.
 
 ## Out of the MVP

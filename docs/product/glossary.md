@@ -2,40 +2,51 @@
 
 Last updated: 09-11-2026
 
-Canonical names used in every Kairo document and, later, in code. Entity
+Canonical names used in every Kairo document and in code. Entity and field
 names match `../data-model/erd.md`. A rename happens everywhere in one change.
 
 | Term | Definition |
 |---|---|
-| **Habit** | Something the user wants to do regularly (positive) or stop doing (negative). Has a type, a title, a description, a category, a link mode, a unit, a minimum, a target, a frequency, reminders and a status. Entity `Habit`. |
-| **Positive habit** | A habit to implement. It is **met** on a period when the logged value reaches the minimum, and **fully achieved** when it reaches the target. |
-| **Negative habit** | A habit to quit. Each day is marked **clean** or a **relapse** is logged. Its streak counts days since the last relapse. Minimum and target do not apply. |
-| **Linked habit** | A habit with link mode `calendar`: it is associated with one calendar block or a recurring event series of a connected calendar. It is the only kind of habit that can have focus sessions. |
-| **Free habit** | A habit with link mode `free`: done throughout the day with no calendar block (drinking water). It never has focus sessions. |
-| **Category** | A user-created grouping of habits with a name and a color. No limit. Entity `Category`. |
-| **Unit** | How a habit is measured: `minutes`, `hours`, `liters`, `grams`, `times` or `check` (done / not done). |
-| **Minimum** | The value a positive habit must reach in a period to count as met. Example: water, minimum 1.5 L. |
-| **Target** | The value a positive habit aims for in a period. Reaching it is a full achievement. Target is greater than or equal to minimum. Example: water, target 2 L. |
-| **Frequency** | How often the habit is evaluated: `daily`, `weekly` or `monthly`, with either specific weekdays or "X times per period". |
-| **Period** | The unit of evaluation implied by the frequency: a day, a week (starting on the user's week start day) or a calendar month, in the user's timezone. Streaks and the archive count periods. |
-| **Check-in** | The act of logging a value for a habit on a date. A check-in creates or updates a `HabitLog`. A habit can have one or several check-ins per day. |
-| **HabitLog** | One logged value for a habit on a date, with a source (`manual` or `session`), a client-generated UUID and `updated_at`. Entity `HabitLog`. |
-| **Source** | Where a `HabitLog` came from: `session` (focus minutes added by the sessions module, preferred) or `manual` (entered by the user). |
-| **Streak** | Consecutive periods in which a habit was met (positive) or stayed clean (negative). Counted in the habit's frequency unit. Broken by a missed period or a relapse, unless a streak freeze covers the period. |
-| **Relapse** | A logged event on a negative habit meaning the user did the thing they want to quit. Resets the streak. |
+| **Habit** | Something the user wants to do regularly (positive) or stop doing (negative). Has a kind, a title, a description, an optional category, a link type, a unit, a minimum, an optional target, a frequency, reminders and a status. Entity `Habit`. |
+| **Kind** | `positive` (a habit to build) or `negative` (a habit to quit). Field `Habit.kind`, immutable. |
+| **Positive habit** | It meets its **minimum** on a period when the logged value reaches it, and its **target** when the value reaches the target. |
+| **Negative habit** | Unit `check`; each day is **clean** or has a **relapse** (`HabitLog.negative_status`). A day with no log counts as clean once it closes. Minimum and target do not apply. |
+| **Link type** | `free` (done any time, drinking water) or `calendar` (linked to one calendar series). Field `Habit.link_type`. |
+| **Linked habit** | A habit with `link_type = calendar`. The only kind of habit that can have focus sessions. |
+| **Free habit** | A habit with `link_type = free`. It never has focus sessions. |
+| **Category** | A user-created grouping of habits with a name and a palette color. Optional on a habit. Entity `Category`. |
+| **Unit** | How a habit is measured: `check`, `times`, `minutes`, `hours`, `liters`, `milliliters` or `grams`. |
+| **Minimum** | The value a positive habit must reach in a period (per occurrence for "times per period" habits). Example: water, minimum 1.5 L. |
+| **Target** | Optional value a positive habit aims for, greater than or equal to the minimum. Example: water, target 2 L. |
+| **Frequency** | `daily` (optionally on `schedule_days`), `weekly` or `monthly` (optionally "times per period"). |
+| **Schedule days** | ISO weekdays (`1 = Monday`) on which a daily habit is due. |
+| **Times per period** | For weekly and monthly habits: number of qualifying days needed in the period. |
+| **Check-ins per day** | For unit `check`: number of check-in slots per day (`checkin_index`). |
+| **Period** | The unit of evaluation implied by the frequency: a day, a week (starting on the user's week start day) or a calendar month, in the user's timezone. |
+| **Check-in** | Logging a value for a habit on a date. Creates a `HabitLog`. |
+| **HabitLog** | One logged value for a habit on a `local_date`, with a source (`manual` or `quick`), a client-generated id and `updated_at`. Entity `HabitLog`. |
+| **Period result** | The server's evaluation of a closed period: total, met minimum, met target, protected by a freeze. Entity `PeriodResult`. |
+| **Config version** | The rule fields of a habit in force from a date; edits apply from the next period. Entity `HabitConfigVersion`. |
+| **Streak** | Consecutive due periods met or protected by a streak freeze, counted in the habit's frequency unit. |
+| **Relapse** | A logged day on a negative habit meaning the user did what they want to quit. Breaks the streak. |
 | **Clean day** | A day on which a negative habit had no relapse. |
-| **Streak freeze** | A protector bought with coins that saves one missed period: the streak continues as if the period had been met. Entity `StreakFreeze`. Price is the configurable parameter `STREAK_FREEZE_COST`. |
-| **Coins** | The gamification currency. Earned by meeting habits (parameters `COINS_PER_*`), spent on streak freezes. Every movement is a `CoinTransaction`. |
-| **Archive** | Where a habit goes after 30 consecutive compliant periods. It stays loggable but leaves the priority list of the Today view. Status `archived`. The user can also archive by hand. |
-| **Milestone** | An in-app congratulation and motivation message at 7, 14, 30, 90, 180 and 365 consecutive compliant days, for positive and negative habits. Entity `Milestone`. |
-| **Session** (focus session) | A pomodoro-style block of work on a linked habit: work and break intervals, optional cycles and long break. Only real focus minutes count. Entity `FocusSession`. |
-| **Focus preset** | A saved session configuration: the defaults 25/5 and 50/10 plus custom ones (work, break, cycles, optional long break). Entity `FocusPreset`. |
-| **Calendar connection** | A user's authorization for Kairo to read one external calendar provider (Google Calendar in the MVP), with encrypted tokens and the list of selected calendars. Entity `CalendarConnection`. |
-| **Calendar block** | A cached event of a connected calendar. A linked habit points at a block or a recurring series. Entity `CalendarEventCache`. |
-| **Week header** | The label of the current week: ISO-style week number and the date range, computed from the user's week start day. Example: "Week 46 · Nov 9 to 15". |
-| **Weekly report** | An in-app summary generated on the last day of the user's week, detailing each habit against its minimum. Entity `WeeklyReport`. |
-| **Outbox** | The client-side queue of pending changes made offline, replayed to the server when the connection returns. |
-| **Last-write-wins** | The conflict rule of the sync protocol: the version with the latest `updated_at` is kept. |
-| **Today view** | The main screen: the habits due today in priority order, with quick check-in. |
+| **Streak freeze** | A protector bought with coins and applied by the user to a closed, failed period within 48 hours: the streak continues. Entity `StreakFreeze`. Price: `STREAK_FREEZE_PRICE`. |
+| **Coins** | The gamification currency. Earned when a period closes meeting the minimum (`COINS_PER_MINIMUM`) and the target (`COINS_PER_TARGET`), spent on streak freezes. Every movement is a `CoinTransaction`. |
+| **Wallet** | The user's coin balance and available freezes (`GET /wallet`). |
+| **Archive** | Where a habit goes after 30 consecutive met periods (`archived_reason = auto_consolidated`) or by hand (`manual`). It stays loggable but leaves the Today priority list. |
+| **Milestone** | An in-app congratulation at 7, 14, 30, 90, 180 and 365 streak days, once per threshold and per streak. Entity `Milestone`. |
+| **Notification** | An in-app message: milestone, habit consolidated, weekly report, calendar sync error, calendar link broken. Entity `Notification`. |
+| **Session** (focus session) | A pomodoro-style block of work on a linked habit, `timer` or `manual`; only focused seconds count. Entity `FocusSession`. |
+| **Focus preset** | A saved session configuration: the read-only defaults 25/5 and 50/10 plus custom ones. Entity `FocusPreset`. |
+| **Calendar connection** | The user's read-only authorization for Google Calendar, with encrypted tokens. Entity `CalendarConnection`. |
+| **Calendar source** | One calendar of the connected account, included or not. Entity `CalendarSource`. |
+| **Calendar series** | A recurring event, or a single event, a habit can link to. Entity `CalendarEventSeries`. |
+| **Calendar block** | One cached occurrence of a series. Entity `CalendarEventInstance`. |
+| **Broken link** | A linked habit whose series disappeared (`calendar_link_broken`); history is kept. |
+| **Week header** | Week number and date range from the user's week start day. Example: "Week 46 · Nov 9 to 15". |
+| **Weekly report** | An in-app summary generated when the user's week closes. Entity `WeeklyReport`. |
+| **Outbox** | The client queue of offline log and session operations, replayed through `/sync/push`. |
+| **Last-write-wins** | The sync conflict rule: the version with the latest `updated_at` is kept. |
+| **Today view** | The main screen: habits due today in priority order, with quick check-in (`GET /today`). |
 | **MVP** | The only scope under construction until it is complete. Defined in `mvp-scope.md`. |
 | **Phase 2 / Phase 3+** | Everything else, listed only in `../ROADMAP.md`. |

@@ -2,89 +2,98 @@
 
 Last updated: 09-11-2026
 
-Proposed Django apps of `kairo-back`, their responsibilities and the rules
-they own. Nothing here exists yet. App names are final for the documentation
-phase so every repository uses the same words; the per-repository view is in
-`kairo-back/docs/architecture.md`.
+Django apps of `kairo-back`, their responsibilities and the rules they own.
+App names are final; the per-repository view (layout, tooling) is in
+`kairo-back/docs/architecture.md`. Decision record:
+`../adr/0012-contract-first-backend-baseline.md`.
 
 ## Layering
 
-- `models.py`: persistence and simple invariants.
-- `serializers.py`: input validation and output shape only.
-- `services.py`: business rules (`../product/business-rules.md`), the only
-  layer that writes more than one model in a transaction.
-- `views.py`: DRF ViewSets and routers, thin; permissions and user scoping.
-- `tasks.py`: Celery tasks that call services.
-- `selectors.py` (optional): read-side queries for dashboards.
+Each app follows the same layout:
 
-Every model with user data has `user` (FK) and the base queryset filters by
-`request.user`. Primary keys are UUIDs. Timestamps `created_at` and
-`updated_at` on every model; `client_id` on the models the client creates.
+- `models.py`: persistence and simple invariants (constraints, choices).
+- `serializers.py`: input validation and output shape only; explicit
+  `fields`, server-computed fields read-only.
+- `services/`: business rules (`../product/business-rules.md`), the only
+  layer that writes more than one model in a transaction. One module per use
+  case when it helps (`services/evaluation.py`, `services/streaks.py`).
+- `selectors/`: read-side queries that are more than a filtered queryset
+  (aggregated views, dashboards, stats).
+- `views.py`: thin DRF views and ViewSets; permissions and user scoping; call
+  a service or a selector and return the serializer output.
+- `tasks.py`: Celery tasks that only call services.
+
+Every model with user data has `user` (FK) and every queryset starts from the
+authenticated user. Primary keys are UUIDs; `created_at` and `updated_at` on
+every model.
 
 ## Apps
 
 ```mermaid
 flowchart TB
-    core --> accounts
-    core --> categories
-    core --> habits
-    core --> logs
-    core --> sessions
-    core --> integrations
-    core --> gamification
-    core --> reports
-    core --> notifications
-    core --> sync
-    accounts --> habits
-    categories --> habits
-    habits --> logs
-    habits --> sessions
-    sessions --> logs
-    integrations --> habits
-    integrations --> sessions
-    logs --> gamification
-    logs --> reports
+    core
+    accounts --> core
+    categories --> core
+    habits --> categories
+    habits --> integrations
+    tracking --> habits
+    focus --> habits
+    focus --> integrations
+    tracking --> focus
+    gamification --> tracking
+    notifications --> core
     gamification --> notifications
-    reports --> notifications
-    logs --> sync
-    sessions --> sync
+    tracking --> notifications
+    integrations --> notifications
+    reports --> tracking
+    reports --> gamification
+    imports --> habits
 ```
 
 | App | Responsibility | Owns (entities) | Rules |
 |---|---|---|---|
-| `core` | Shared base model (UUID pk, timestamps), user-scoped queryset mixin, RFC 9457 exception handler, pagination, throttling scopes, encryption helpers for secrets at rest, audit log | `AuditEvent` | Conventions in `../api/README.md` |
-| `accounts` | Custom `User` (email login), timezone, week start day, language, django-allauth setup (email + Google), email verification and password recovery through Brevo, export and deletion requests | `User`, `DataExport`, `AccountDeletionRequest` | R1, R12 |
-| `categories` | User categories (name, color), reassignment on delete | `Category` | MVP item 2 |
-| `habits` | Habits, reminders, link to a calendar block or series, archive state, period evaluation snapshots | `Habit`, `Reminder`, `HabitPeriodEvaluation` | R2, R3, R5, R6, R7, R8, R14 |
-| `logs` | Habit logs and relapses with `client_id`, `local_date`, source | `HabitLog` | R3, R4, R13, R17 |
-| `sessions` | Focus presets and sessions, timestamp-based duration, midnight split, log creation with source `session` | `FocusPreset`, `FocusSession` | R15, R16 |
-| `integrations/calendar` | Connector interface, Google Calendar provider (OAuth, incremental sync with `syncToken`, event cache, calendar selection), token encryption | `CalendarConnection`, `CalendarEventCache` | `calendar-integration.md`, R14 |
-| `gamification` | Coins, streak freezes, milestones | `CoinTransaction`, `StreakFreeze`, `Milestone` | R9, R18, R19 |
-| `reports` | Week header, weekly report generation, dashboard aggregates (compliance, streaks, at risk, planned vs logged, heatmap) | `WeeklyReport` | R10, R11, R12 |
-| `notifications` | In-app notices (archive, milestone, report ready, orphaned block); reminder definitions are exposed to the client, which fires local notifications. Server push is Phase 2 and is not designed here | `Notice` | MVP items 3, 6, 7 |
-| `sync` | `/api/v1/sync/` push and pull: upsert by `client_id`, last-write-wins, `rejected` list, cursor-based pull | none (uses `logs`, `sessions`, `gamification`) | R13, `offline-sync.md` |
-| `imports` | CSV template and import of habits with per-row validation report | `ImportJob` (optional, for large files) | R20 |
+| `core` | Base model (UUID pk, timestamps, `change_seq`), owner-scoped querysets, reusable permission classes, RFC 9457 exception handler and error codes, pagination classes, throttle scopes, `Idempotency-Key` handling, MultiFernet helpers, structured logging filters, audit service, `/health` and `/meta/enums` | `AuditLog`, `IdempotencyRecord` | `../api/README.md` |
+| `accounts` | Custom `User` (email login), allauth headless adapters and signup form (consent fields), `/me`, export, account deletion and purge, `/auth/csrf` | `User`, `DataExport` | R1, R12, privacy |
+| `categories` | Categories, palette, reassignment on delete | `Category` | |
+| `habits` | Habits, configuration versions, reminders, archive and unarchive, validations, stats and history selectors | `Habit`, `HabitConfigVersion`, `Reminder` | R2, R6, R7, R8, R14 |
+| `tracking` | Logs, period evaluation (`PeriodResult`), streaks, milestones, automatic archive, the aggregated views (`/today`, `/week`, `/calendar/*`) and offline sync (`/sync/push`, `/sync/pull`) | `HabitLog`, `PeriodResult`, `Milestone` | R1 to R5, R8, R9, R10, R13 |
+| `focus` | Presets (two read-only defaults), sessions, preconditions, block suggestion, midnight attribution | `FocusPreset`, `FocusSession` | R15, R16 |
+| `integrations` | Connector interface and the Google Calendar provider: OAuth with state and PKCE, MultiFernet token storage, sources, series and instances cache, incremental sync, broken links | `CalendarConnection`, `CalendarSource`, `CalendarEventSeries`, `CalendarEventInstance` | R14, R17 |
+| `gamification` | Wallet, coin grants and adjustments, streak freeze purchase and application | `CoinTransaction`, `StreakFreeze` | R18, R19 |
+| `notifications` | In-app notifications; reminders are exposed by `habits` and fired by the client | `Notification` | |
+| `reports` | Weekly report generation and the dashboard selectors | `WeeklyReport` | R10, R11, R17 |
+| `imports` | CSV template, upload validation and preview, confirm | `ImportJob` | R20 |
+
+Why sync lives in `tracking`: it only writes logs and sessions and needs the
+evaluation services right after applying them; `focus` exposes a service the
+sync service calls for sessions.
 
 ## Cross-cutting decisions
 
-- **Authentication**: django-allauth with the headless/API flow, session
-  cookies `httpOnly`, `Secure`, `SameSite=Lax`, CSRF token endpoint for the
-  PWA. No JWT in the browser (`../adr/0010-session-auth-httponly-cookies.md`).
-- **Errors**: RFC 9457 problem details everywhere (`../api/README.md`).
-- **Translations**: Django `gettext` for every server-generated string (emails,
-  milestone messages, report lines, validation errors); the user's language is
-  stored on the account and also accepted from `Accept-Language`.
-- **Secrets at rest**: OAuth tokens encrypted with an application key from the
-  environment (`CALENDAR_TOKEN_ENCRYPTION_KEY`), rotated with re-encryption
-  task. Never logged.
-- **Background jobs**: Celery with Redis; schedule in `background-jobs.md`.
-- **Admin**: Django admin restricted by network (reverse proxy) and `is_staff`;
-  no user data visible beyond what support needs.
+- **Authentication**: django-allauth headless (`browser` client), email and
+  Google, mandatory email verification, session cookies `httpOnly`, `Secure`,
+  `SameSite=Lax`, CSRF; Argon2id password hashing
+  (`../adr/0010-session-auth-httponly-cookies.md`).
+- **Contract**: drf-spectacular generates the schema; a test compares it with
+  `../api/openapi.yaml` (allauth paths excluded).
+- **Errors**: RFC 9457 with a stable `code` everywhere except allauth
+  (`../api/README.md`).
+- **Translations**: Django `gettext` for every server-generated string; the
+  locale comes from the account or `Accept-Language`.
+- **Secrets at rest**: OAuth tokens encrypted with `MultiFernet`
+  (`CALENDAR_TOKEN_KEYS`, newest key first) so keys rotate without downtime;
+  a task re-encrypts with the newest key. Never logged or serialized.
+- **Email**: Brevo through django-anymail.
+- **Background jobs**: Celery with Redis and celery-beat
+  (`background-jobs.md`).
+- **Admin**: Django Admin at `ADMIN_URL_PATH`, `is_staff` only, network
+  restricted by the proxy, CSP headers; it shows only what support needs.
 
 ## What is deliberately not an app in the MVP
 
-- Billing and plans (Phase 3+).
+- Billing and plans (Phase 3+); organizations and teams (later, through the
+  permission layer).
 - Push notifications from the server (Phase 2).
-- Microsoft Calendar, Google Fit (Phase 2): they will be new providers inside
+- Microsoft Calendar, Google Fit (Phase 2): new providers inside
   `integrations`, not new apps.
 - Projects and tasks (Phase 2).

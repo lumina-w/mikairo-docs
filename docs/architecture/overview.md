@@ -63,7 +63,7 @@ C4Container
 | Property | How it is achieved | Detail |
 |---|---|---|
 | Per-user data isolation | Every model carries `user` (FK); every queryset starts from `request.user`; object lookups by id are scoped to the user and answer 404 otherwise | `../security/security-requirements.md` |
-| Offline-first | The PWA reads from IndexedDB, writes to an outbox and syncs through `/api/v1/sync/` with idempotent `client_id`s | `offline-sync.md`, `frontend-architecture.md` |
+| Offline-first | The PWA reads from IndexedDB, writes to an outbox and syncs logs and sessions through `/api/v1/sync/` with idempotent client-generated ids | `offline-sync.md`, `frontend-architecture.md` |
 | Timezone correctness | Dates computed in the user's IANA timezone; `local_date` stored on logs | `../product/business-rules.md` R1 |
 | Extensible connectors | `integrations` app with a provider interface; Google Calendar is the first implementation | `calendar-integration.md` |
 | Bilingual | Django translations on the server, react-i18next on the client, Astro i18n routing on the landing | `i18n.md` |
@@ -83,7 +83,7 @@ C4Container
 
 **Check-in while online.** PWA writes the `HabitLog` to IndexedDB and the
 outbox, renders immediately, then pushes the outbox to `/api/v1/sync/`. The API
-upserts by `client_id`, returns the server state, and the PWA reconciles.
+upserts by the client-generated id, returns the server state, and the PWA reconciles.
 
 **Check-in while offline.** Same first two steps; the push waits for the
 `online` event or the next app open. Dashboards use local data meanwhile.
@@ -95,5 +95,5 @@ that reached 30 periods, creates milestones and, on the last day of the week,
 generates the weekly report.
 
 **Calendar sync.** Every 15 minutes the worker calls Google with the stored
-`syncToken` per selected calendar, updates `CalendarEventCache`, flags habits
+`syncToken` per included calendar, updates the series and instances cache, flags habits
 whose block disappeared and refreshes the next occurrences.
