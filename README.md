@@ -55,6 +55,7 @@ Full description: [`docs/product/overview.md`](docs/product/overview.md) and
 | `docs/ROADMAP.md` | MVP checklist, Phase 2, Phase 3+, backlog of ideas |
 | `docs/checkpoints/` | Dated project state snapshots, one file per date (`DD-MM-YYYY.md`) |
 | `docs/adr/` | Architecture Decision Records, numbered from `0001` |
+| `docs/design/` | Visual design handoff (first delivery, 09-11-2026): tokens, assets and PWA icons, component inventory, screens and routes, motion, breakpoints, `es` and `en` strings, accessibility, HTML design references |
 
 ## Conventions
 
