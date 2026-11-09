@@ -55,6 +55,6 @@ this definition.
       in a checkpoint.
 - [ ] Threat model mitigations marked MVP verified; backup restore rehearsed.
 - [ ] Privacy policy, Habeas Data authorization and terms published in both
-      languages and reviewed by a lawyer.
-- [ ] `docs/VARIABLES.md` has no `TBD` that the release depends on (name,
-      domain, support email, gamification parameters).
+      languages, from standard templates.
+- [ ] `docs/VARIABLES.md` has no open or proposed value that the release
+      depends on (subdomains, VPS region).

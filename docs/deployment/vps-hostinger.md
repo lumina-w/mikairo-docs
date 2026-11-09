@@ -16,7 +16,7 @@ flowchart TB
     Internet((Internet)) -->|443| Proxy
     subgraph VPS["Hostinger VPS"]
         subgraph Compose["Docker Compose project: PRODUCT_SLUG"]
-            Proxy["proxy<br/>Nginx or Caddy<br/>TLS, headers, rate limit, static"]
+            Proxy["proxy<br/>Nginx<br/>TLS, headers, rate limit, static"]
             Front["front<br/>static PWA build served by proxy"]
             API["api<br/>Django + gunicorn"]
             Worker["worker<br/>Celery"]
@@ -37,8 +37,8 @@ flowchart TB
     Backups -->|encrypted copy| Offsite[(Off-VPS storage)]
 ```
 
-- One Compose project per environment (`stg` and `prod`) on the same VPS or
-  on two, decided at provisioning. Service names are stable: `proxy`, `api`,
+- One Compose project per environment, `kairo-stg` and `kairo-prod`, both on
+  the same VPS (decided on 09-11-2026). Service names are stable: `proxy`, `api`,
   `worker`, `beat`, `db`, `redis`.
 - The PWA is a static build served by the proxy at the app origin; the API is
   under `/api/` on the same origin so cookies are first-party.
@@ -47,10 +47,13 @@ flowchart TB
 
 ## Reverse proxy and TLS
 
-- Nginx or Caddy; Caddy is the default choice for automatic certificates with
-  minimal configuration, Nginx if the TerraCore configuration is reused.
-  Decision recorded in `../adr/0007-vps-hostinger-docker-compose.md`.
-- Automatic TLS (ACME, Let's Encrypt), HTTP redirected to HTTPS, HSTS.
+- Nginx (decided on 09-11-2026, `../adr/0007-vps-hostinger-docker-compose.md`).
+  Each Compose project has its own Nginx container; the production one
+  publishes 80 and 443, the staging one is reached through a separate
+  hostname (`STAGING_APP_DOMAIN`) routed to its own port or through a shared
+  edge Nginx, decided when the VPS is provisioned.
+- TLS from Let's Encrypt through ACME with automatic renewal (certbot or an
+  ACME companion container), HTTP redirected to HTTPS, HSTS.
 - Security headers from `../security/security-requirements.md` SR-9 set at
   the proxy for the PWA, and by Django for API responses.
 - Rate limiting zones: auth endpoints (login, register, recovery), sync,
@@ -88,7 +91,7 @@ in `kairo-back/docs/environment.md`; this is the deployment view.
 | Gamification | `COINS_PER_MET_PERIOD`, `COINS_PER_FULL_ACHIEVEMENT`, `COINS_PER_CLEAN_DAY`, `COINS_MILESTONE_BONUS`, `STREAK_FREEZE_COST`, `MAX_FREEZES_PER_HABIT_WEEK`, `AT_RISK_ELAPSED_RATIO` |
 | Sync and limits | `SYNC_MAX_ENTRIES`, `TOMBSTONE_RETENTION_DAYS` (90), rate limit settings |
 | Storage | `EXPORT_STORAGE_PATH`, `EXPORT_LINK_TTL_HOURS` (72) |
-| Proxy | `PRODUCT_DOMAIN`, `ACME_EMAIL` |
+| Proxy | `APP_DOMAIN`, `STAGING_APP_DOMAIN`, `ACME_EMAIL` |
 | Backups | `BACKUP_ENCRYPTION_KEY` (or age/GPG recipient), `BACKUP_REMOTE` (off-VPS destination), `BACKUP_RETENTION_DAYS` (30) |
 
 Frontend build variables (`VITE_*`) are public and listed in
@@ -137,12 +140,13 @@ Frontend build variables (`VITE_*`) are public and listed in
 ## Staging
 
 - Same Compose definition with a `stg` `.env`, separate database, separate
-  Google OAuth client (test mode) and Brevo sender, under a staging hostname
-  of `PRODUCT_DOMAIN`.
+  Google OAuth client (test mode) and Brevo sender, under
+  `STAGING_APP_DOMAIN`, on the same VPS as production.
 - Staging holds no real user data; test accounts only.
 
 ## Open items
 
-- Data center region (privacy document, international transfers).
-- Caddy versus Nginx (ADR 0007 records the default; the owner confirms).
-- Whether `stg` and `prod` share one VPS.
+- Data center region (`VPS_REGION`, privacy document, international
+  transfers).
+- How staging is exposed on the shared VPS (own port behind the DNS provider
+  or a shared edge Nginx).

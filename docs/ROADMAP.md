@@ -16,17 +16,19 @@ it meets `quality/definition-of-done.md`.
 
 ### Foundations
 
-- [ ] Repository setup: `dev` and `stg` branches, branch protection from
-      `@lumina-w/dev-standards`, shared workflow callers of `lumina-w/agents`,
-      secrets (`PROMOTE_TOKEN`, `DEV_STANDARDS_DEPLOY_KEY`, `GITLEAKS_LICENSE`)
+- [ ] Repository setup: `dev` and `stg` branches (created 09-11-2026),
+      shared workflow callers of `lumina-w/agents` (added 09-11-2026), default
+      branch `dev`, branch protection from `@lumina-w/dev-standards`, secrets
+      (`PROMOTE_TOKEN`, `DEV_STANDARDS_DEPLOY_KEY`, `GITLEAKS_LICENSE`)
 - [ ] `kairo-back`: Django project skeleton, apps of
       `architecture/backend-modules.md`, settings per environment, Docker
       files, CI caller (`shared-ci-django.yml`), `.env.example`
-- [ ] `kairo-front`: Vite + React + TypeScript skeleton, Tailwind,
+- [ ] `kairo-front`: Vite + React + TypeScript skeleton with pnpm, Tailwind,
       vite-plugin-pwa, Dexie schema, react-i18next, CI caller
-      (`shared-ci-vite-react.yml`)
+      (`shared-ci-vite-react.yml`) (waits for the visual design)
 - [ ] `kairo-page`: Astro skeleton with the TerraCore landing stack, localized
-      routes, CI caller (`shared-ci-astro.yml`), Vercel project
+      routes, waitlist form and function, WhatsApp contact, CI caller
+      (`shared-ci-astro.yml`), Vercel project (waits for the visual design)
 - [ ] Deployment: VPS Compose project for `stg`, proxy with TLS, backups
       (`deployment/vps-hostinger.md`)
 
@@ -64,8 +66,7 @@ it meets `quality/definition-of-done.md`.
       tests
 - [ ] Threat model mitigations marked MVP verified
 - [ ] Manual release checks executed on staging
-- [ ] `docs/VARIABLES.md` resolved: name, domain, support email,
-      gamification values
+- [ ] `docs/VARIABLES.md` resolved: subdomains confirmed, VPS region
 - [ ] Production deployment and first release tag
 
 ## Phase 2

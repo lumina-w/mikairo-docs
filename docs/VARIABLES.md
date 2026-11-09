@@ -1,20 +1,59 @@
 # Variables
 
-Single place for the values that are not final yet. Every other document in the
-four Kairo repositories uses the variable names below instead of hardcoding a
-value, so a decision changes one line here and nothing else.
+Single place for product-wide values. Every other document in the four Kairo
+repositories uses the variable names below instead of hardcoding a value, so a
+decision changes one line here and nothing else.
 
 Last updated: 09-11-2026
 
-| Variable | Current value | Status | Notes |
+## Product and company
+
+| Variable | Value | Status | Notes |
 |---|---|---|---|
-| `PRODUCT_NAME` | Kairo | Provisional | Working name. Where documentation needs the product name in prose it writes "Kairo"; the final name must be swappable from one place (see below). |
-| `PRODUCT_SLUG` | `kairo` | Provisional | Used in repository names, package names, Docker service names and URLs. Changes together with `PRODUCT_NAME`. |
+| `PRODUCT_NAME` | Kairo | Final (09-11-2026) | Name shown to users. In code it comes from one setting, `APP_NAME` (see below). |
+| `PRODUCT_SLUG` | `kairo` | Final | Repository names, package names, Docker Compose project and service prefixes. |
 | `COMPANY_NAME` | Lúmina W | Final | Owner of the product. The legal entity name used in `LICENSE` is "Lúmina W S.A.S". |
-| `PRODUCT_DOMAIN` | TBD | Open | No domain has been chosen or bought. Documentation writes `PRODUCT_DOMAIN` where the domain would go. |
-| `SUPPORT_EMAIL` | TBD | Open | Mailbox for support and privacy requests. Until it exists, security reports use the channel in `SECURITY.md`. |
-| `GITHUB_ORG` | `lumina-w` | Final | GitHub organization that holds the TerraCore repositories and the four Kairo repositories. |
+| `GITHUB_ORG` | `lumina-w` | Final | GitHub organization of the TerraCore repositories and the four Kairo repositories. |
 | `DOCS_REPO` | `kairo-docs` | Final | Canonical documentation repository. The other three repositories link here. |
+
+## Domains and contact
+
+| Variable | Value | Status | Notes |
+|---|---|---|---|
+| `PRODUCT_DOMAIN` | `kairo.co` | Final (09-11-2026) | Registered domain. The landing (Vercel) is served here. Email is sent from this domain (SPF, DKIM, DMARC through Brevo). |
+| `APP_DOMAIN` | `app.kairo.co` | Proposed | PWA and API on the same origin, on the Hostinger VPS. Same pattern as the other Lúmina W products. To be confirmed by the owner. |
+| `STAGING_APP_DOMAIN` | `stg.kairo.co` | Proposed | Staging PWA and API, on the same VPS as production. To be confirmed by the owner. |
+| `STAGING_SITE_DOMAIN` | `www-stg.kairo.co` | Proposed | Staging landing (Vercel preview built from `stg`). To be confirmed by the owner. |
+| `SUPPORT_EMAIL` | `contact@luminaw.co` | Final for now (09-11-2026) | Support, privacy and security mailbox until a product mailbox exists. |
+| `CONTACT_WHATSAPP` | `573108283088` | Final | Lúmina W WhatsApp, digits only with the country code, no `+`. Same number the Lúmina W landing (`luminaw-page`) links to. |
+| `WHATSAPP_DEFAULT_MESSAGE` | es: "Quiero saber más sobre Kairo"; en: "I want to know more about Kairo" | Final | Prefilled text of the landing's WhatsApp link (`https://wa.me/<CONTACT_WHATSAPP>?text=<message>`), built from `PRODUCT_NAME`. |
+
+## Infrastructure
+
+| Variable | Value | Status | Notes |
+|---|---|---|---|
+| `REVERSE_PROXY` | Nginx | Final (09-11-2026) | ADR 0007. |
+| `VPS_LAYOUT` | One Hostinger VPS for staging and production | Final (09-11-2026) | Two Docker Compose projects, `kairo-stg` and `kairo-prod`, on the same VPS. |
+| `VPS_REGION` | TBD | Open | Hostinger data center region. Needed for the privacy policy (international transfers). |
+
+## Gamification parameters
+
+Server configuration values, never hardcoded (rules R18 and R19 of
+`product/business-rules.md`).
+
+| Variable | Value | Status |
+|---|---|---|
+| `COINS_PER_MET_PERIOD` | 5 | Final (09-11-2026) |
+| `COINS_PER_FULL_ACHIEVEMENT` | 5 | Final (09-11-2026) |
+| `COINS_PER_CLEAN_DAY` | 5 | Final (09-11-2026) |
+| `COINS_MILESTONE_BONUS` | 5 | Final (09-11-2026) |
+| `STREAK_FREEZE_COST` | 100 | Final (09-11-2026) |
+| `MAX_FREEZES_PER_HABIT_WEEK` | 1 | Default proposed in the documentation |
+| `AT_RISK_ELAPSED_RATIO` | 0.7 | Default proposed in the documentation |
+
+"5 coins per rule" means each coin rule of R18 grants 5 coins: a met period,
+the extra for reaching the target, a clean day of a negative habit and a
+milestone.
 
 ## Repositories
 
@@ -25,28 +64,19 @@ Last updated: 09-11-2026
 | Landing (Astro site) | `GITHUB_ORG/kairo-page` | Same suffix as `terracore-page` |
 | Documentation | `GITHUB_ORG/kairo-docs` | Same suffix as `terracore-docs` |
 
-## The product name is provisional
+## One place for the product name in code
 
-"Kairo" is a working name and may change before launch. Rules so the rename is
-cheap:
+The name is final, but it still lives in a single setting so copy, emails,
+manifests and metadata never drift:
 
-- Documentation writes "Kairo" in prose and `PRODUCT_NAME` / `PRODUCT_SLUG`
-  where a value is meant to be substituted (environment variables, URLs,
-  package names).
-- When application code exists, the name must come from a single setting
-  named `APP_NAME` (backend setting read from the environment, frontend build
-  variable, landing site constant). No component, template, email or test
-  hardcodes the string "Kairo".
-- Repository names follow `PRODUCT_SLUG`. Renaming repositories is a GitHub
-  operation with redirects; the documentation only needs this table updated.
+- Backend: `APP_NAME` setting read from the environment.
+- Frontend: `VITE_APP_NAME` build variable.
+- Landing: one site constant fed by `PUBLIC_APP_NAME`.
 
-## Open values that block the build phase
+No component, template, email or test hardcodes the string "Kairo".
 
-The checkpoint of 09-11-2026 (`docs/checkpoints/09-11-2026.md`) lists these as
-open decisions:
+## Open values
 
-- Final product name (`PRODUCT_NAME`, `PRODUCT_SLUG`).
-- Domain (`PRODUCT_DOMAIN`) and support mailbox (`SUPPORT_EMAIL`).
-- Gamification parameters: coins per completed period and the streak freeze
-  price. Documented as configurable parameters `COINS_PER_*` and
-  `STREAK_FREEZE_COST` in `docs/product/business-rules.md`.
+- `VPS_REGION`.
+- Confirmation of the proposed subdomains (`APP_DOMAIN`, `STAGING_APP_DOMAIN`,
+  `STAGING_SITE_DOMAIN`).

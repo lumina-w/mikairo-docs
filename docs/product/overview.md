@@ -4,7 +4,7 @@ Last updated: 09-11-2026
 
 ## Vision
 
-Kairo (provisional name, see `../VARIABLES.md`) helps a person build the
+Kairo helps a person build the
 habits they want and quit the ones they do not, with honest measurement
 instead of streak theater. It connects what the person planned (calendar
 blocks), what they actually did (habit logs and focus sessions) and how that

@@ -1,6 +1,6 @@
 # kairo-docs
 
-Canonical documentation of **Kairo** (provisional name), a habit tracking PWA by
+Canonical documentation of **Kairo**, a habit tracking PWA by
 Lúmina W. This repository is the single source of truth for the product scope,
 the architecture, the data model, the API design, the security and privacy
 requirements, the deployment plan, the roadmap and the decision records. The
@@ -14,7 +14,7 @@ migration, component or page exists in any Kairo repository. Everything here
 describes what will be built, and the MVP is the only thing in scope until it
 is complete (`docs/ROADMAP.md`).
 
-Names, domain and other undecided values are variables declared in
+Name, domains, contact and other product-wide values are declared in
 [`docs/VARIABLES.md`](docs/VARIABLES.md).
 
 ## What Kairo is
@@ -43,7 +43,7 @@ Full description: [`docs/product/overview.md`](docs/product/overview.md) and
 
 | Path | Content |
 |---|---|
-| `docs/VARIABLES.md` | Undecided values and the rename rule for the provisional name |
+| `docs/VARIABLES.md` | Product-wide values: name, domains, contact, infrastructure, gamification parameters |
 | `docs/product/` | Overview, MVP scope with acceptance criteria, glossary, business rules with edge cases |
 | `docs/architecture/` | C4 diagrams, backend modules, frontend architecture, offline sync protocol, calendar integration, sessions module, background jobs, i18n |
 | `docs/data-model/erd.md` | Entity relationship diagram and field reference |

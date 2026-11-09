@@ -17,9 +17,9 @@ C4Context
     System_Ext(google_cal, "Google Calendar API", "Read-only source of calendar blocks (OAuth 2.0)")
     System_Ext(google_id, "Google Identity", "OAuth 2.0 sign-in")
     System_Ext(brevo, "Brevo", "Transactional email: verification, password recovery, deletion confirmation")
-    System_Ext(landing, "Landing (kairo-page)", "Public static site on Vercel")
+    System_Ext(landing, "Landing (kairo-page)", "Public static site on Vercel with a waitlist")
     Rel(user, kairo, "Uses", "HTTPS, installed PWA")
-    Rel(user, landing, "Reads, signs up from", "HTTPS")
+    Rel(user, landing, "Reads, joins the waitlist", "HTTPS")
     Rel(kairo, google_cal, "Reads events incrementally", "HTTPS, syncToken")
     Rel(kairo, google_id, "Authenticates with", "OAuth 2.0 / OIDC")
     Rel(kairo, brevo, "Sends email through", "HTTPS API or SMTP relay")
@@ -32,7 +32,7 @@ C4Container
     title Kairo containers
     Person(user, "User")
     System_Boundary(vps, "Hostinger VPS (Docker Compose)") {
-        Container(proxy, "Reverse proxy", "Nginx or Caddy", "TLS termination, security headers, rate limiting, static assets")
+        Container(proxy, "Reverse proxy", "Nginx", "TLS termination, security headers, rate limiting, static assets")
         Container(api, "API", "Django + Django REST Framework", "REST API /api/v1/, session auth with httpOnly cookies, business rules")
         Container(worker, "Worker", "Celery", "Calendar sync, period evaluation, archive, milestones, weekly report, coins, export")
         Container(beat, "Scheduler", "Celery Beat", "Periodic task schedule")
@@ -40,7 +40,7 @@ C4Container
         ContainerDb(redis, "Broker and cache", "Redis", "Celery broker and result backend, throttling counters")
     }
     Container(pwa, "PWA", "React + Vite + TypeScript", "Offline-first client, IndexedDB (Dexie) with outbox, service worker, i18n")
-    Container_Ext(page, "Landing", "Astro static on Vercel", "Marketing, legal pages, sign-up link")
+    Container_Ext(page, "Landing", "Astro static on Vercel", "Marketing, legal pages, waitlist, WhatsApp contact")
     System_Ext(google, "Google APIs", "Calendar read-only, Identity")
     System_Ext(brevo, "Brevo", "Transactional email")
     Rel(user, pwa, "Uses", "HTTPS")

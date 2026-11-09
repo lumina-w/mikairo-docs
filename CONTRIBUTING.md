@@ -63,23 +63,40 @@ every internal link resolves, Mermaid blocks render and `docs/api/openapi.yaml`
 is valid YAML. The product-wide definition of done for the build phase is in
 `docs/quality/definition-of-done.md`.
 
-## Repository setup still pending
+## Repository setup
 
-Verified on 09-11-2026: the repository has only the `main` branch and one
-initial commit. To match the TerraCore repositories, the owner still has to:
+Done on 09-11-2026:
 
-1. Create the `dev` and `stg` branches and make `dev` the default branch.
-2. Add the byte-identical shared workflow callers (`automerge-dev.yml`,
-   `commit-lint.yml`, `pr-title.yml`, `validate-pr-base.yml`,
-   `delete-merged-branches.yml`, `promote-dev-to-stg.yml`) pinned to
-   `lumina-w/agents@v4`, plus `.github/dependabot.yml` for GitHub Actions.
+- Branches `dev` and `stg` created from `main`.
+- The six shared flow callers (`automerge-dev.yml`, `commit-lint.yml`,
+  `pr-title.yml`, `validate-pr-base.yml`, `delete-merged-branches.yml`,
+  `promote-dev-to-stg.yml`) copied byte-identical from the other Lúmina W
+  repos, pinned to `lumina-w/agents@v4` and to `dev-standards-ref: v0.6.0`.
+- `ci.yml` with the gitleaks job, and `dependabot.yml` for GitHub Actions.
+- `.commitlintrc.json` extending `@lumina-w/dev-standards/commitlint` and
+  `.claude/shared-git-flow.md` copied from `@lumina-w/dev-standards`.
+
+Local hooks, once per clone (layer 1 git hooks and layer 2 Claude Code
+adapters of `@lumina-w/dev-standards`; the symlinks are gitignored):
+
+```sh
+bash <path to a dev-standards checkout>/setup.sh --manager=none
+```
+
+Pending, in GitHub settings (needs admin rights):
+
+1. Make `dev` the default branch, so Dependabot PRs and the scheduled
+   workflows (`promote-dev-to-stg.yml`, `delete-merged-branches.yml`) run from
+   it.
+2. Turn on "Allow auto-merge" and "Automatically delete head branches".
 3. Apply branch protection from `rules/flow.json` of `@lumina-w/dev-standards`
-   (via the `repo-sync` workflow of `lumina-w/agents` or by hand).
-4. Provide the secrets the callers need: `PROMOTE_TOKEN` (organization),
-   `DEV_STANDARDS_DEPLOY_KEY` (per repo, read-only deploy key) and, once a CI
-   workflow exists, `GITLEAKS_LICENSE` in the Actions and Dependabot stores.
-5. Install `@lumina-w/dev-standards` locally with its `setup.sh` when a
-   `package.json` exists (not yet: there is no toolchain in this repository).
+   (by the `repo-sync` workflow of `lumina-w/agents`, or by hand).
+4. Secrets: `PROMOTE_TOKEN` (organization), `DEV_STANDARDS_DEPLOY_KEY` (a
+   read-only deploy key of `dev-standards`, in the Actions and Dependabot
+   stores), `GITLEAKS_LICENSE` (Actions and Dependabot stores).
+5. Give this repository access to the organization's self-hosted runner group
+   (`["self-hosted", "build", "lumina-w"]`).
 
-None of this is done in the documentation phase on purpose: the workflows are
-added together with the branches they assume.
+When the application code arrives:
+
+6. No toolchain: the stack CI job is not needed until a docs site exists.

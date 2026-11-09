@@ -10,8 +10,8 @@ Preferred channel: **GitHub Private Vulnerability Reporting**. In the
 the option to be enabled in `Settings -> Code security -> Private vulnerability
 reporting`.
 
-Alternative: write to `SUPPORT_EMAIL` once it exists (`docs/VARIABLES.md`);
-until then, use the contact channel of Lúmina W at https://luminaw.co. Include:
+Alternative: write to `SUPPORT_EMAIL` (`contact@luminaw.co` for now, see
+`docs/VARIABLES.md`). Include:
 
 - A description of the issue and its impact.
 - Steps to reproduce (a proof of concept if possible).

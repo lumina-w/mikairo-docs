@@ -1,11 +1,11 @@
 # Design document only. No endpoint described here exists yet.
 # Conventions: docs/api/README.md. Readable reference: docs/api/endpoints.md.
-# PRODUCT_DOMAIN is a variable declared in docs/VARIABLES.md.
+# Domains are declared in docs/VARIABLES.md.
 openapi: 3.1.0
 info:
   title: Kairo API (design)
   version: 0.0.0-design
-  summary: MVP REST API of Kairo (provisional name), design document.
+  summary: MVP REST API of Kairo, design document.
   description: |
     Design-time specification of the Kairo MVP API. Authentication is a
     session cookie (httpOnly) plus a CSRF header on unsafe methods. Errors use
@@ -14,8 +14,10 @@ info:
   license:
     name: Proprietary, all rights reserved, Lúmina W S.A.S
 servers:
-  - url: https://PRODUCT_DOMAIN/api/v1
-    description: Production (domain TBD)
+  - url: https://app.kairo.co/api/v1
+    description: Production (APP_DOMAIN, proposed)
+  - url: https://stg.kairo.co/api/v1
+    description: Staging (STAGING_APP_DOMAIN, proposed)
 security:
   - sessionCookie: []
 tags:

@@ -263,9 +263,13 @@ Edge cases:
 
 ### R18. Coins
 
-- Parameters (values TBD, server configuration): `COINS_PER_MET_PERIOD`,
-  `COINS_PER_FULL_ACHIEVEMENT` (extra on top of met), `COINS_PER_CLEAN_DAY`
-  (negative habits), `COINS_MILESTONE_BONUS` (per milestone).
+- Parameters (server configuration, values in `../VARIABLES.md`):
+  `COINS_PER_MET_PERIOD` (5), `COINS_PER_FULL_ACHIEVEMENT` (5, extra on top
+  of met), `COINS_PER_CLEAN_DAY` (5, negative habits), `COINS_MILESTONE_BONUS`
+  (5, per milestone).
+- Example: a positive daily habit that reaches its target earns 10 coins for
+  the day (5 met plus 5 full achievement); a week of clean days on a negative
+  habit earns 35 coins; reaching the 7-day milestone adds 5.
 - Coins are granted when a period closes as met (or a day closes clean), by
   the nightly job, never at check-in time, so an edit within the period cannot
   farm coins. Each grant is one `CoinTransaction` with `kind = earn` and a
@@ -276,7 +280,7 @@ Edge cases:
 
 ### R19. Streak freeze
 
-- Price: `STREAK_FREEZE_COST` coins (TBD). Buying creates a `StreakFreeze`
+- Price: `STREAK_FREEZE_COST` coins (100). Buying creates a `StreakFreeze`
   with `status = available` and a `CoinTransaction` with `kind = spend`.
 - When the nightly job finds a missed period on a habit with a streak of at
   least one period, and the user has an available freeze, it applies the

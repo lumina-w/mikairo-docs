@@ -46,14 +46,14 @@ gated by a number.
 | E2E | Playwright | Register (mocked email), create category and habit, offline check-in (network off), reconnect and sync, start and finish a session, weekly report display, export request, language switch, install prompt presence |
 | PWA | Lighthouse CI (shared workflow) | Installable, service worker registered, offline shell |
 | Static | ESLint, Prettier check, `tsc -b` | CI gate |
-| Security | pnpm or npm audit (blocking at high), gitleaks | CI gate |
+| Security | pnpm audit (blocking at high), gitleaks | CI gate |
 
 ## Landing (`kairo-page`)
 
 | Layer | Tool | Scope |
 |---|---|---|
 | Unit | Vitest | Typed content data, i18n helpers |
-| E2E | Playwright | Both locales render, navigation, legal pages, sign-up links, no console errors |
+| E2E | Playwright | Both locales render, navigation, legal pages, waitlist form (success, repeated email, validation, honeypot), WhatsApp links with the prefilled message, no console errors |
 | Quality | Lighthouse CI | Performance, accessibility, SEO, best practices thresholds |
 | Static | ESLint, Prettier, `astro check` | CI gate |
 

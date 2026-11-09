@@ -80,7 +80,7 @@ sequenceDiagram
   user who signs in with email can still connect a Google calendar.
 - `access_type=offline` and `prompt=consent` on first connection to obtain a
   refresh token. `state` is signed and single-use; PKCE is used.
-- The redirect URI is a fixed path under `PRODUCT_DOMAIN`, registered in the
+- The redirect URI is a fixed path under `APP_DOMAIN`, registered in the
   Google Cloud project (`../deployment/vps-hostinger.md`, environment
   variables).
 

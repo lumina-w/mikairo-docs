@@ -27,7 +27,7 @@ flowchart LR
         PWA[PWA + IndexedDB]
     end
     subgraph Edge["Reverse proxy (TLS)"]
-        P[Nginx or Caddy]
+        P[Nginx]
     end
     subgraph App["Application (trusted)"]
         API[Django API]
@@ -115,6 +115,8 @@ flowchart LR
 | Container escape or lateral movement on the VPS | Elevation | Non-root containers, no Docker socket in app containers, database and Redis not exposed outside the Compose network, firewall allowing 80/443/SSH only (`../deployment/vps-hostinger.md`) | Yes |
 | Admin panel exposed to the internet | Spoofing | Admin path only reachable from the VPS network (SSH tunnel); `is_staff` plus strong password | Yes |
 | Backup loss or tampering | Repudiation, Denial of service | Daily encrypted PostgreSQL backups, off-VPS copy, restore rehearsal documented | Yes |
+| Waitlist spam or abuse of the landing function | Denial of service, Tampering | Honeypot and minimum fill time, server validation, unique `(product, email)`, Vercel rate limits, no IP stored | Yes |
+| Enumeration of waitlist emails | Information disclosure | A repeated email answers the same success as a new one | Yes |
 | Email spoofing from the product domain | Spoofing | SPF, DKIM and DMARC on `PRODUCT_DOMAIN` through Brevo | Yes |
 | Missing audit trail | Repudiation | `AuditEvent` for security-relevant actions with hashed IP and user agent (SR-13) | Yes |
 | Denial of service at the edge | Denial of service | Proxy rate limiting and body size limits; Celery queues isolated per kind so a flood of syncs does not block evaluations | Yes (basic) |

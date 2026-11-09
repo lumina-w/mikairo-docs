@@ -9,7 +9,13 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Added
 
-- 09-11-2026: initial documentation set of Kairo (provisional name):
+- 09-11-2026: branches `dev` and `stg`; shared flow callers of `lumina-w/agents`
+  (byte-identical), `ci.yml` with gitleaks, Dependabot for GitHub Actions;
+  shared git flow text recopied from `@lumina-w/dev-standards` 0.6.2.
+- 09-11-2026: owner decisions recorded: final name and domain, support
+  mailbox, gamification values, Nginx, shared VPS for staging and production,
+  landing waitlist and WhatsApp contact, pnpm, standard legal texts.
+- 09-11-2026: initial documentation set of Kairo:
   variables, product overview, MVP scope with acceptance criteria, glossary,
   business rules, architecture (C4, backend modules, frontend, offline sync,
   calendar integration, sessions, background jobs, i18n), data model, API

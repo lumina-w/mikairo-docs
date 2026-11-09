@@ -11,10 +11,11 @@ traffic and a single operator.
 
 ## Decision
 
-One Docker Compose project per environment (`stg`, `prod`) on a Hostinger
-VPS: `proxy`, `api`, `worker`, `beat`, `db`, `redis`, plus a backup cron.
-Reverse proxy with automatic TLS; Caddy by default for its built-in ACME,
-Nginx acceptable if the existing configuration is reused (owner confirms).
+One Docker Compose project per environment (`kairo-stg`, `kairo-prod`), both
+on the same Hostinger VPS: `proxy`, `api`, `worker`, `beat`, `db`, `redis`,
+plus a backup cron. Nginx as the reverse proxy, as in the other Lúmina W
+products, with TLS certificates issued and renewed automatically through
+ACME (Let's Encrypt).
 Images built and scanned in CI, pulled by digest. Daily encrypted
 `pg_dump` copied off the VPS, restore rehearsed quarterly. The landing is
 static on Vercel, as the TerraCore landing is.

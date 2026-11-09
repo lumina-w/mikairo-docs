@@ -213,7 +213,8 @@ language.
 
 - Coins for meeting habits.
 - A streak freeze purchasable with coins that saves one missed period.
-- Coin amounts and the freeze price are configurable parameters, values TBD.
+- Coin amounts and the freeze price are configurable parameters: 5 coins per
+  coin rule and 100 coins per streak freeze (`../VARIABLES.md`).
 
 Acceptance criteria: rules R18 and R19; every coin movement is a
 `CoinTransaction`; parameters live in server configuration, not in code.

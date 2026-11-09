@@ -6,7 +6,7 @@ ever differ, `CLAUDE.md` wins and this file is fixed in the same change.
 
 ## Scope of this repository
 
-Canonical documentation of Kairo (provisional name, Lúmina W). No application
+Canonical documentation of Kairo (Lúmina W). No application
 code, now or later. The code repositories (`kairo-back`, `kairo-front`,
 `kairo-page`) link here for everything product-wide.
 

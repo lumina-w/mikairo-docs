@@ -20,7 +20,7 @@ summarized in `kairo-back/docs/security.md` and `kairo-front/docs/architecture.m
   rules beyond length; password change requires the current password (not for
   Google-only accounts setting their first one).
 - **SR-4 Session cookies.** `httpOnly`, `Secure`, `SameSite=Lax`, scoped to
-  `PRODUCT_DOMAIN`; session id rotated on login; idle timeout 30 days with
+  `APP_DOMAIN` (host-only cookie); session id rotated on login; idle timeout 30 days with
   sliding renewal; absolute lifetime 180 days. No authentication token is ever
   readable by JavaScript.
 - **SR-5 CSRF.** Django CSRF middleware on every unsafe method; token
@@ -48,7 +48,10 @@ summarized in `kairo-back/docs/security.md` and `kairo-front/docs/architecture.m
   `Permissions-Policy` denying everything the PWA does not use (it needs
   `vibrate` for sessions and nothing else).
 - **SR-14 CORS.** The API only allows the PWA origin, with credentials; no
-  wildcard. The landing never calls the API.
+  wildcard. The landing never calls the API; its waitlist posts to its own
+  Vercel Function (same origin), which validates input, checks a honeypot,
+  stores no IP, answers a repeated email the same as a new one and keeps the
+  storage key server-side.
 
 ## Integrations
 
@@ -98,7 +101,7 @@ summarized in `kairo-back/docs/security.md` and `kairo-front/docs/architecture.m
 ## Supply chain and CI
 
 - **SR-20 Dependencies.** Pinned dependencies with lockfiles; `pip-audit`
-  (blocking), `pnpm audit` or `npm audit` at high severity (blocking), CodeQL
+  (blocking), `pnpm audit` at high severity (blocking), CodeQL
   (informational), Dependabot weekly grouped updates, through the shared
   workflows of `lumina-w/agents`.
 - **SR-21 Secrets in repositories.** gitleaks on every PR and push; GitHub

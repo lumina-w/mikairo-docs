@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Guidance for Claude Code when working in `kairo-docs`, the canonical
-documentation repository of Kairo (provisional name) by Lúmina W.
+documentation repository of Kairo by Lúmina W.
 `AGENTS.md` carries the same rules for any other agent; the two files never
 contradict each other, and this file wins over `~/.claude/CLAUDE.md` where they
 overlap.
@@ -17,7 +17,7 @@ overlap.
 
 ## Read before acting
 
-1. `docs/VARIABLES.md`: the undecided values and the provisional name rule.
+1. `docs/VARIABLES.md`: product-wide values and the `APP_NAME` rule.
 2. `docs/product/mvp-scope.md` and `docs/product/business-rules.md`: the scope
    boundary and the rules every other document must agree with.
 3. `docs/ROADMAP.md`: what is MVP and what is not.
@@ -92,6 +92,8 @@ work outside `docs/ROADMAP.md`; create application code.
 
 <!-- shared-git-flow:end -->
 
-Kairo adopts `@lumina-w/dev-standards` and the shared workflows of
-`lumina-w/agents` exactly as the TerraCore repositories do. Neither is
-installed or wired yet: see `CONTRIBUTING.md` for what is pending.
+`.commitlintrc.json` extends `@lumina-w/dev-standards/commitlint` and the
+shared flow callers of `lumina-w/agents` live in `.github/workflows/`,
+byte-identical to the other Lúmina W repos. Local hooks: run
+`bash <path to dev-standards>/setup.sh` once per clone. GitHub settings that
+are still pending: `CONTRIBUTING.md`.

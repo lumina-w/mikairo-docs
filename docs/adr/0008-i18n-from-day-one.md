@@ -23,7 +23,7 @@ numbers and units use `Intl` with the user's locale and timezone.
 - Message templates with placeholders replace string concatenation
   everywhere, which also improves copy quality.
 - The legal texts exist in both languages; the Spanish version is binding for
-  Colombian users unless a lawyer decides otherwise.
+  Colombian users.
 
 ## Alternatives considered
 

@@ -12,7 +12,8 @@ known.
 
 ## Decision
 
-React with Vite and TypeScript (strict), Tailwind for styling,
+React with Vite and TypeScript (strict), pnpm as the package manager (as in
+the Lúmina W Astro repos), Tailwind for styling,
 vite-plugin-pwa (Workbox) for the service worker and manifest, Recharts for
 bars, donut and line charts, a custom SVG component for the GitHub-style
 heatmap, react-i18next for translations.
