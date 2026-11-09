@@ -67,8 +67,8 @@ Acceptance criteria:
 - Frequency `daily` accepts schedule days (default all); `weekly` and
   `monthly` accept "X times per period". Specific weekdays of a weekly habit
   are a daily habit with schedule days.
-- Changing minimum, target, unit or frequency applies from the next period
-  (rule R6).
+- Changing minimum, target, unit or frequency applies from the next period,
+  except on the habit's creation day, when it applies at once (rule R6).
 - Reminders are local notifications at the configured times in the user's
   timezone; they are configured on the habit and fired by the client. Server
   push is Phase 2.
