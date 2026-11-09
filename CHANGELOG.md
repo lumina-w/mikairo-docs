@@ -9,6 +9,10 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Changed
 
+- 09-11-2026: ERD fields found while building module 3 of `kairo-back`:
+  `Habit.start_date`, `config_effective_from`, `consolidation_from`, the
+  meaning of `HabitLog.updated_at`; R2 and R4 clarify the first period and
+  the days before the start date.
 - 09-11-2026: contract adjustments found while building `kairo-back`: error
   codes `method_not_allowed` (405) and `not_acceptable` (406), the allauth
   provider signup endpoint (Google consent), the resend path confirmed
