@@ -44,7 +44,7 @@ may use privacy-respecting analytics only with a consent banner
 | Access and know | art. 8.a | art. 15 | Every data item is visible in the app; the export covers everything |
 | Rectification | art. 8.a | art. 16 | Everything is editable in the app |
 | Portability | implicit through access | art. 20 | Export in JSON and CSV, machine-readable |
-| Deletion / revoke authorization | art. 8.e, art. 9 | art. 17 | Self-service deletion with email confirmation and a 7-day grace period; revoking calendar consent is one tap |
+| Deletion / revoke authorization | art. 8.e, art. 9 | art. 17 | Self-service deletion (`DELETE /me`: recent reauthentication plus typing the account email), a 7-day grace period before the purge, an informational email; revoking calendar consent is one tap |
 | Proof of authorization | art. 8.b | art. 7.1 | Consent events stored (timestamp, policy version, checkbox text) |
 | Complaint | art. 8.d, SIC | supervisory authority | The policy names the channel (`SUPPORT_EMAIL`) and the Colombian Superintendencia de Industria y Comercio |
 

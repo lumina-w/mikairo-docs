@@ -59,9 +59,9 @@ summarized in `kairo-back/docs/security.md` and `kairo-front/docs/architecture.m
   `state` bound to the session, exact redirect URI, minimal scopes
   (`calendar.readonly`; `openid email profile` for sign-in), scopes verified
   after exchange.
-- **SR-11 Secrets at rest.** OAuth tokens encrypted with authenticated
-  encryption using a key from the environment, with key versioning and a
-  re-encryption task; database and backups encrypted at rest; the encryption
+- **SR-11 Secrets at rest.** OAuth tokens encrypted with `MultiFernet`
+  (`CALENDAR_TOKEN_KEYS`, newest first) so keys rotate without downtime, plus
+  a re-encryption task; database and backups encrypted at rest; the encryption
   key is never stored in the database or in backups.
 - **SR-12 Logging hygiene.** Structured logs; a denylist scrubs tokens,
   passwords, cookies, emails, habit titles, notes and calendar titles; no
@@ -69,11 +69,12 @@ summarized in `kairo-back/docs/security.md` and `kairo-front/docs/architecture.m
 
 ## Auditing
 
-- **SR-13 Audit events.** Recorded for: login success and failure, logout,
-  password change and reset, email change, Google link, calendar connect,
-  reauthorization and disconnect, data export request and download, deletion
-  request, confirmation and execution, admin access. Each with actor, action,
-  timestamp, hashed IP, user agent. No content payloads. Retained 1 year.
+- **SR-13 Audit events.** `AuditLog` actions: `login`, `failed_login`,
+  `logout`, `password_change`, `password_reset`, `calendar_connect`,
+  `calendar_disconnect`, `data_export`, `account_delete`, `import_confirm`.
+  Each with actor, action, timestamp, HMAC-hashed IP and user agent. No
+  content payloads. Retained 1 year. Admin access is logged by Django's admin
+  log.
 
 ## Data protection
 
@@ -82,9 +83,12 @@ summarized in `kairo-back/docs/security.md` and `kairo-front/docs/architecture.m
   health is sensitive data. Both are handled per
   `../privacy/privacy-requirements.md`.
 - **SR-16 Export and deletion.** Export produces a complete archive within 24
-  hours, downloadable with a signed single-use link valid 72 hours; deletion
-  is confirmed by email, executed after a 7-day grace period, revokes
-  integration tokens and leaves only an anonymized audit event.
+  hours, downloadable by the authenticated owner for 72 hours
+  (`GET /me/exports/{id}`), CSV cells neutralized against formula injection;
+  deletion (`DELETE /me`) requires a reauthentication in the last 5 minutes
+  and typing the account email, ends every session, revokes integration
+  tokens at once and purges the data after a 7-day grace period, leaving only
+  anonymized audit events.
 - **SR-17 Minimization.** The calendar cache stores only id, series id,
   calendar id, title, start, end, all-day flag, status and provider update
   time. No attendees, description, location or attachments.
@@ -93,8 +97,9 @@ summarized in `kairo-back/docs/security.md` and `kairo-front/docs/architecture.m
 
 - **SR-18 Validation.** All input validated by serializers with explicit
   types and bounds (value >= 0, decimals, enums, string lengths, array sizes,
-  dates within plausible ranges); CSV parsed with a strict parser, size and
-  row caps, no formula evaluation.
+  dates within plausible ranges, `Decimal` quantities); CSV import capped at
+  1 MB and 500 rows, content type and UTF-8 encoding checked, strict parser,
+  no formula evaluation.
 - **SR-19 Errors.** RFC 9457 problem details; no stack traces or internal
   identifiers in production responses (`../api/README.md`).
 

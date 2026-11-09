@@ -11,47 +11,46 @@ to re-run.
 
 | Task | Frequency | Owner app | What it does | Rules |
 |---|---|---|---|---|
-| `sync_calendar_connection(connection_id)` | Every 15 min per active connection (fan-out from `enqueue_calendar_syncs`); also on manual request (throttled 1/min per user) | `integrations` | Incremental `syncToken` sync of selected calendars, cache update, orphan flagging, `410` full resync | R14 |
-| `enqueue_period_evaluations()` | Every hour at :05 | `habits` | Finds users whose local time just passed midnight (timezone buckets) and enqueues `evaluate_user_periods(user_id)` | R1, R2 |
-| `evaluate_user_periods(user_id)` | Per user, after local midnight | `habits`, `gamification` | Closes finished periods: computes met / fully achieved / clean, writes `HabitPeriodEvaluation`, applies streak freezes, grants coins, updates streaks, creates milestones, archives habits at 30 periods, creates notices | R3 to R9, R18, R19 |
-| `generate_weekly_reports()` | Every hour at :15 | `reports` | For users whose last week day is today and local time >= 20:00, generates or refreshes the `WeeklyReport`; refreshes again at week end if new logs arrived | R11, R12 |
-| `send_email(template, user_id, context)` | On demand | `accounts` | Verification, password recovery, deletion confirmation, export ready, through Brevo; retries with backoff on transient failures | MVP items 1, 15 |
-| `build_data_export(export_id)` | On demand | `accounts` | Produces the JSON + CSV archive, stores it with a signed, expiring download link, emails the user | MVP item 15 |
-| `execute_account_deletion(request_id)` | Daily at 03:00 UTC for confirmed requests past the grace period | `accounts` | Revokes calendar tokens, deletes user data, writes an anonymized audit event | Privacy |
-| `purge_tombstones()` | Daily at 04:00 UTC | `sync` | Deletes soft-deleted rows older than 90 days | `offline-sync.md` |
-| `purge_expired_artifacts()` | Daily at 04:30 UTC | `accounts`, `core` | Removes expired export archives, OAuth states, used tokens | Security |
-| `rotate_token_encryption(key_version)` | Manual | `integrations` | Re-encrypts stored tokens with a new key version | Security |
-| `import_habits_csv(job_id)` | On demand for files above a size threshold | `imports` | Validates and creates habits, writes the per-row report | R20 |
+| `enqueue_calendar_syncs()` / `sync_calendar_connection(connection_id)` | Every 15 min, fan-out per active connection; manual sync enqueues the same task (1/min per user) | `integrations` | Incremental sync of included sources with retries and backoff, cache update, broken links, `410` full resync | R14 |
+| `enqueue_period_evaluations()` | Every hour at :05 | `tracking` | Finds users whose local midnight passed since their last evaluation and enqueues `evaluate_user_periods(user_id)` | R1, R2 |
+| `evaluate_user_periods(user_id)` | Per user, after local midnight | `tracking`, `gamification`, `habits` | Closes every finished period not yet evaluated: `PeriodResult`, streaks, coins (R18), milestones, automatic archive, pending `HabitConfigVersion` activation, notifications | R3 to R9, R18 |
+| `generate_weekly_report(user_id, week_start)` | Enqueued by `evaluate_user_periods` right after the user's week closes; again when an edit changes a period of that week | `reports` | Builds or refreshes the `WeeklyReport` and its `weekly_report` notification | R11, R12 |
+| `reevaluate_from(habit_id, period_start)` | On demand, after an edit of a closed period (log, session, freeze) | `tracking` | Recomputes that period and the later ones, coin adjustments, milestone revocations | R5, R9, R18, R19 |
+| `send_email(template, user_id, context)` | On demand | `accounts` | Through django-anymail (Brevo), in the user's locale, retries on transient failures | MVP items 1, 15 |
+| `build_data_export(export_id)` | On demand | `accounts` | JSON and CSV ZIP (formula-neutralized cells), stored outside the web root, email when ready | MVP item 15 |
+| `purge_deleted_accounts()` | Daily at 03:00 UTC | `accounts` | Deletes accounts past `purge_after`: revokes calendar tokens, deletes user data, keeps only anonymized `AuditLog` rows | Privacy |
+| `cleanup_expired()` | Daily at 04:30 UTC | `accounts`, `imports`, `core` | Deletes expired exports (files and rows), expired import jobs, idempotency records older than 24 h, used OAuth states | Security |
+| `purge_tombstones()` | Daily at 04:00 UTC | `tracking`, `focus` | Deletes tombstones and soft-deleted rows older than `TOMBSTONE_RETENTION_DAYS` | `offline-sync.md` |
+| `rotate_token_encryption()` | Manual | `integrations` | Re-encrypts every token with the newest MultiFernet key | Security |
 
-Celery Beat is a single instance; a Redis lock per task name prevents overlap
-when a run outlasts its interval.
+Celery Beat (`django-celery-beat`, database scheduler) is a single instance;
+a Redis lock per task name prevents overlapping runs.
 
-## Timezone buckets
+## Local midnight
 
-`enqueue_period_evaluations` groups users by the UTC offset of their IANA
-timezone at that moment (DST aware) and enqueues the users whose local time is
-between 00:00 and 01:00. A user is evaluated at most once per local date
-(`last_evaluated_local_date` on the user); a missed hour (worker down) is
-caught up on the next run because the task evaluates every closed period not
-yet evaluated, not just yesterday's.
+`enqueue_period_evaluations` selects users whose current local date (from
+their IANA timezone, DST aware) is later than the local date of
+`last_period_evaluation_at`. Each run evaluates every closed period not yet
+evaluated, so a missed hour (worker down) is caught up on the next run.
 
 ## Idempotency and retries
 
-- Evaluations are keyed by `(habit, period_start)`; re-running recomputes and
-  updates the same row and never duplicates coins (`CoinTransaction` has a
-  unique `(kind, habit, period_start)` for `earn`).
-- Milestones are unique per `(habit, threshold)`.
-- Calendar syncs store the `syncToken` only after a successful apply.
+- `PeriodResult` is unique per `(habit, period_start)`: a re-run updates the
+  same row.
+- Coin grants use `CoinTransaction.idempotency_key`
+  (`earn:<habit>:<period_start>:<reason>`), unique per user: never paid twice.
+- Milestones are unique per `(habit, threshold_days, streak_started_on)`.
+- Calendar syncs store the `sync_token` only after a successful apply.
 - Transient failures retry with exponential backoff (max 5); permanent
-  failures create an in-app notice when the user needs to act (reauthorize
+  failures create a notification when the user must act (reauthorize the
   calendar) and are logged otherwise.
 
 ## Observability
 
 - Every task logs start, end, duration and counts (never user content).
-- Failure alerts: a task that fails its last retry writes an `AuditEvent` with
-  `severity = error`; the deployment document describes how logs are read on
-  the VPS.
+- Failure alerts: a task that fails its last retry logs at `error` level with
+  its task id; the deployment document describes how logs are read on the
+  VPS.
 
 ## Not in the MVP
 

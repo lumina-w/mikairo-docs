@@ -2,305 +2,323 @@
 
 Last updated: 09-11-2026
 
-Every rule has an identifier (`R1`, `R2`, ...) that other documents and, later,
-tests reference. Examples use the glossary terms (`glossary.md`) and the
-entities of `../data-model/erd.md`. All computations happen in the user's
-timezone unless a rule says otherwise.
+Every rule has an identifier (`R1`, `R2`, ...) that other documents and tests
+reference: a test that covers a rule carries its id in its name
+(`test_r3_...`). Rules are implemented in the `services/` packages of
+`kairo-back` (`../architecture/backend-modules.md`), never in views or
+serializers. Field names are the ones of `../data-model/erd.md`. All
+computations happen in the user's timezone unless a rule says otherwise.
 
 ## Time and periods
 
 ### R1. The user's timezone defines "today"
 
-- Every date boundary (day, week, month) is computed in the user's IANA
-  timezone stored on the account, never in the server's or the browser's
-  current timezone.
-- A `HabitLog` stores `logged_at` as a UTC instant plus the `local_date`
-  (`YYYY-MM-DD`) it belongs to, computed on the device with the user's
-  timezone at logging time. Reports group by `local_date`.
+- Every date boundary is computed in the user's IANA timezone
+  (`User.timezone`), never in the server's or the browser's timezone.
+- A `HabitLog` stores the `local_date` (`YYYY-MM-DD`) it belongs to, chosen on
+  the device with the account timezone. The server accepts `local_date` up to
+  one day after the user's current local date (devices ahead of midnight) and
+  any past date after the habit's creation date.
 
 Edge cases:
 
-- **The user changes timezone.** Past logs keep their `local_date`; nothing is
-  recomputed retroactively. From the change onward, new logs use the new
-  timezone. The weekly report of a week that spans the change uses the
-  timezone in force at generation time.
+- **The user changes timezone.** Past logs keep their `local_date`; closed
+  `PeriodResult`s are not recomputed. Open periods and future evaluations use
+  the new timezone from the change onward. The evaluation job uses the
+  timezone in force when it runs.
 - **Travel without changing the setting.** The device logs with the account
-  timezone, not the device's. The Settings view shows a notice when the two
-  differ, with a one-tap switch.
-- **Daylight saving transitions.** A day with 23 or 25 hours is still one
-  `local_date`. Durations of sessions are computed from UTC instants, so a
-  session across a transition counts its real minutes.
+  timezone. The Settings view shows a notice when the device timezone differs.
+- **Daylight saving transitions.** A 23 or 25 hour day is still one
+  `local_date`. Session durations come from UTC instants, so a session across
+  a transition counts its real seconds.
 
 ### R2. Period boundaries
 
-- Daily period: one `local_date`.
-- Weekly period: seven days starting on the user's week start day.
-- Monthly period: the calendar month in the user's timezone.
-- A habit is evaluated once per period of its frequency. "X times per period"
-  habits are met when the count of qualifying days or logs in the period
-  reaches X.
+- Daily: one `local_date`. A daily habit with `schedule_days` is due only on
+  those ISO weekdays; other days are `not_due` and never break a streak.
+- Weekly: seven days starting on the user's `week_start_day`.
+- Monthly: the calendar month in the user's timezone.
+- A period closes at the user's local midnight after its last day. The
+  hourly evaluation job (`../architecture/background-jobs.md`) evaluates every
+  closed, not yet evaluated period.
 
 ## Compliance
 
-### R3. Positive habit: met and fully achieved
+### R3. Positive habit: minimum and target
 
-- The period value is the **sum** of the `HabitLog` values of the period for
-  units `minutes`, `hours`, `liters`, `grams` and `times`, and 1 if any
-  check exists for unit `check`.
-- Met: period value >= minimum.
-- Fully achieved: period value >= target.
-- Partial: 0 < period value < minimum.
-- Missed: period value = 0 at period end (or a streak freeze applied, see R19).
+- **Period value**: the sum of the `value` of the live `HabitLog`s of the
+  period. For unit `check` every check-in has `value = 1`, so the value is the
+  number of check-ins. For calendar-linked habits measured in `minutes` or
+  `hours`, the value is the sum of their `FocusSession.focused_seconds`
+  (timer and manual) converted to the unit (R16).
+- **Plain habits** (no `times_per_period`): `met_minimum` when the period
+  value >= `minimum`; `met_target` when a target exists and the value >=
+  `target`.
+- **`times_per_period` habits**: a day qualifies when its value >= `minimum`
+  (the minimum is per occurrence). The period is `met_minimum` when the number
+  of qualifying days >= `times_per_period`, and `met_target` when the number of
+  days with value >= `target` >= `times_per_period`.
+- **Unit `check`**: `checkins_per_day` is the number of check-in slots per day
+  (`checkin_index` `1..checkins_per_day`); quantitative units accept any number
+  of logs per day, summed.
+- Day status shown by the views: `met`, `partial` (0 < value < minimum),
+  `missed` (value 0 on a closed due day), `pending` (today or later),
+  `not_due`, `protected` (R19).
 
-Example: water, minimum 1.5 L, target 2 L. Logs of 0.5 L, 0.7 L and 0.4 L sum
-1.6 L: met, not fully achieved.
+Example: water, minimum 1.5 L, target 2 L, daily. Logs of 0.5, 0.7 and 0.4 L
+sum 1.6 L: `met_minimum`, not `met_target`.
+
+Example: run, weekly, `times_per_period = 3`, minimum 20 minutes. Runs of 25,
+15, 30 and 40 minutes on four days: three qualifying days, `met_minimum`.
 
 Edge cases:
 
-- **Several logs per day** are allowed and summed (R3), never averaged.
-- **A log with value 0** is allowed (an explicit "nothing today") and does not
-  count as met.
-- **Negative values** are rejected.
-- **Hours and minutes** are stored in the habit's unit; a session (R16) adds
-  minutes, converted to hours with two decimals when the habit unit is hours.
+- **A log with value 0** is allowed (an explicit "nothing today") and never
+  meets.
+- **Negative values** are rejected (`validation_error`).
+- **Several logs on one day** are summed, never averaged.
 
 ### R4. Negative habit: clean days and relapses
 
-- Each `local_date` is **clean** unless a relapse log exists for it. A relapse
-  is a `HabitLog` with `is_relapse = true`; several relapses on one day still
-  count as one relapse day.
-- The streak is the number of consecutive clean days up to today, counted
-  since the last relapse day (exclusive), bounded by the habit's creation
-  date.
-- No minimum or target applies. The weekly report shows "X of 7 days clean".
+- Unit `check`, no minimum or target, one log per day at most, with
+  `negative_status` `clean` or `relapse`.
+- A due day is **clean** when it has no `relapse` log. An explicit `clean`
+  log is the user confirming the day; a day with no log counts as clean once
+  it closes.
+- A relapse breaks the streak (R5). A daily negative habit's period is the
+  day; a weekly or monthly negative habit's period is met when it has no
+  relapse day.
+- `PeriodResult.total_value` counts relapse days and `qualifying_days` counts
+  clean days.
 
 Edge cases:
 
-- **Relapse logged for a past day** resets the streak as of that day and
-  recomputes later milestones (R9): milestones that no longer hold are marked
-  `revoked`, not deleted.
-- **A negative habit with frequency weekly or monthly** is evaluated per
-  period: the period is met when it has no relapse day.
+- **Relapse logged for a past day** re-evaluates that period and every later
+  one, recomputes the streak and revokes milestones that no longer hold (R9).
 
-### R5. Streaks count in the frequency unit
+### R5. Streaks
 
-- A daily habit's streak counts days, a weekly habit's streak counts weeks, a
-  monthly habit's counts months.
-- A period counts toward the streak when it is met (positive) or clean
-  (negative), or when a streak freeze covers it (R19).
-- The current period does not break the streak until it ends; the Today view
-  shows it as "in progress".
+- A streak is the number of **consecutive due periods** that are
+  `met_minimum` or `protected_by_freeze`, counted in the habit's frequency
+  unit (days, weeks or months). `not_due` days are skipped, not counted.
+- The current period never breaks the streak while it is open; views show it
+  as in progress and add it to the streak once it is met.
+- `current_streak` and `best_streak` are caches recomputed when a period
+  closes and when a log, a session or a freeze changes a closed period.
 
 ### R6. Habit edited mid-period
 
-- Changing minimum, target, unit or frequency applies from the **current
-  period onward**. Past periods keep the values that were in force, stored as
-  a snapshot on the period evaluation (`HabitLog` keeps the raw value; the
-  evaluation stores `minimum_at_eval` and `target_at_eval`).
-- Changing the unit resets the current period's value to 0 and asks the user
-  to confirm; past logs keep their original unit for display.
-- Changing frequency recomputes the current streak from the stored period
-  evaluations; the streak never increases because of a frequency change.
+- A change to `unit`, `minimum`, `target`, `frequency`, `schedule_days`,
+  `times_per_period` or `checkins_per_day` applies **from the next period**:
+  the service writes a `HabitConfigVersion` with `effective_from` = the start
+  of the next period, and the habit keeps its current rules until then. The
+  API returns the pending version as `scheduled_config`.
+- When the frequency changes, `effective_from` is the first boundary of the
+  **new** frequency on or after the end of the current period (daily to weekly
+  on a Wednesday: the next week start).
+- Every `PeriodResult` points at the `HabitConfigVersion` that governed it, so
+  history keeps the rules in force at the time.
+- Title, description, category, reminders and calendar series apply at once.
 
 ### R7. Habit deletion versus archive
 
-- Deleting a habit is a soft delete: logs and sessions stay for export and
-  dashboards until the account is deleted; the habit disappears from every
-  view and its streak stops.
-- Archive (R8) is reversible and keeps everything visible in the Archive view.
+- Deleting is a soft delete (`deleted_at`): logs, sessions and results stay
+  for the export until the account is purged; the habit disappears from every
+  view, its streak stops and new logs for it are refused (`not_found`).
+- Archive (R8) is reversible and keeps the habit visible in the Archive view.
 
 ## Archive and milestones
 
-### R8. Automatic archive after 30 consecutive compliant periods
+### R8. Automatic archive after 30 consecutive met periods
 
-- When a habit reaches 30 consecutive compliant periods (R5), the nightly job
-  sets `status = archived`, `archived_at = now`, `archive_reason = auto` and
-  creates an in-app notice.
-- An archived habit stays loggable; new logs still count toward its history
-  and its streak. It leaves the priority section of the Today view.
-- The user can unarchive it; automatic archive triggers again only after 30
-  new consecutive compliant periods counted from the unarchive date.
-- Manual archive is always available with `archive_reason = manual`.
+- When `consecutive_met_periods` reaches 30 (30 days for a daily habit) the
+  evaluation job sets `status = archived`, `archived_at`,
+  `archived_reason = auto_consolidated`, and creates a milestone check (R9)
+  and a `habit_consolidated` notification.
+- Periods protected by a freeze do not break the count and do not add to it.
+- An archived habit still accepts logs and sessions and keeps being evaluated;
+  it leaves the priority section of the Today view.
+- Unarchiving resets `consecutive_met_periods` to 0. Manual archive uses
+  `archived_reason = manual`.
 
 ### R9. Milestones at 7, 14, 30, 90, 180 and 365 days
 
-- For positive and negative habits, when the streak **in days** reaches a
-  threshold, one `Milestone` per habit and threshold is created with a
-  congratulation and motivation message in the user's language.
-- For weekly and monthly habits, the streak in days is the number of days
-  covered by the consecutive compliant periods.
-- A milestone is shown once, on the next app open, and stays listed in the
-  habit history.
-- If a retroactive relapse or a log deletion breaks the streak that earned a
-  milestone, the milestone is marked `revoked` and hidden, never deleted
-  (audit trail).
+- When a streak, measured **in days**, reaches a threshold, one `Milestone`
+  is created per habit, threshold and streak (`streak_started_on`), plus a
+  `milestone` notification.
+- Days of a weekly or monthly streak are the days covered by its consecutive
+  periods.
+- A retroactive change that breaks the streak sets `revoked_at` on its
+  milestones; they are hidden, never deleted. A new streak can earn the same
+  threshold again.
 
 ## Reports and week
 
 ### R10. Habits at risk
 
-- A habit is at risk when the current period is more than 70 percent elapsed
-  and the period value is below the minimum (positive), or when the user
-  logged a relapse in the last 7 days (negative). The threshold is the
-  configurable parameter `AT_RISK_ELAPSED_RATIO` (default 0.7).
+- A positive habit is at risk when more than `AT_RISK_ELAPSED_RATIO` (0.7) of
+  the current period has elapsed and it is not yet `met_minimum`. A negative
+  habit is at risk when it has a relapse in the last 7 days.
 
 ### R11. Weekly report
 
-- Generated by the background job during the last day of the user's week
-  (R12), after 20:00 local time, and again at week end if new logs arrived
-  (`generated_at` updated, same `WeeklyReport` row).
-- One row per active habit of the week, in the template "<title>: minimum
-  <minimum> <unit>, average <average> <unit>, <met | not met>" for positive
-  habits with daily frequency (average of the daily values over the days the
-  habit was due), "<title>: total <value> <unit>, <met | not met>" for weekly
-  and monthly positive habits, and "<title>: <clean days> of <due days> days"
-  for negative habits.
-- Includes totals: habits met, habits fully achieved, focus minutes, coins
-  earned, streak freezes used.
-- Shown in the Week view; never emailed or exported as PDF in the MVP.
+- Generated by the job right after the user's week closes (local midnight
+  after the last day of the week, R12), once the week's periods are evaluated.
+  Regenerated (same row, new `generated_at`) when a later edit changes a
+  period of that week.
+- `payload` contains, for each habit that was due in the week:
+  - positive: minimum, total and daily average (daily habits average over
+    their due days), `met_minimum`, `met_target`;
+  - negative: clean days of due days;
+  - linked habits: planned hours (included calendar instances of the series in
+    the week) versus focus hours, split `timer` and `manual`.
+- Totals: habits due, habits met, habits at target, focus minutes (timer,
+  manual), coins earned in the week, freezes used.
+- Shown in the Week view; a `weekly_report` notification announces it. Never
+  emailed or exported as PDF in the MVP.
 
-Example: "Water: minimum 1.5 L, average 1.6 L, met. Quit smoking: 5 of 7
-days."
+Example line rendered by the client: "Water: minimum 1.5 L, average 1.6 L,
+met. Quit smoking: 5 of 7 days."
 
 ### R12. Week header and week start day
 
-- The week is the seven days starting on the user's week start day. The week
-  number is computed with the user's week start: week 1 is the week that
-  contains January 4 (ISO rule) shifted to start on the configured day.
-- Header format: "Week <n> · <short range>", localized (es: "Semana 46 · 9 al
-  15 de nov", en: "Week 46 · Nov 9 to 15"). The middle dot is the only
-  separator allowed.
-- **Changing the week start day** applies from the current week: the current
-  week is redefined to the week containing today under the new start day, the
-  weekly report of that week is regenerated with the new boundaries, and past
-  reports are not recomputed. Streaks of weekly habits are recomputed from
-  stored period evaluations; a period that becomes shorter than seven days
-  because of the change is evaluated on the days it has.
+- The week is the seven days starting on `week_start_day` (`0 = Monday`). The
+  week number is the ISO week number of the week's Thursday-equivalent day:
+  the fourth day of the user's week. `GET /today` returns `week.number`,
+  `week.start` and `week.end`; the client formats "Week 46 · Nov 9 to 15" (en)
+  and "Semana 46 · 9 al 15 de nov" (es).
+- **Changing `week_start_day`** applies from the current week: closed weekly
+  periods keep their boundaries; the open weekly period is cut at the change
+  and evaluated on the days it has, and the next one starts on the new start
+  day. Past reports are not regenerated.
 
 ## Offline and sync
 
-### R13. Idempotent logs
+### R13. Idempotent logs and sessions
 
-- Every `HabitLog`, `FocusSession` and `CoinTransaction` created on a device
-  carries a `client_id` (UUID v4 generated on the device) and the device's
-  `updated_at`.
-- The server upserts by `(user, client_id)`: a replayed entry with the same
-  `client_id` updates the row or is ignored when older, never duplicated.
-- Conflict rule: last-write-wins by `updated_at`. On equal `updated_at` the
-  server copy wins. The losing version is returned in the sync response under
-  `rejected` with the reason, so the client can show it in the sync report.
+- `HabitLog` and `FocusSession` are created with an `id` generated on the
+  device (UUID v4) and carry the device's `updated_at`.
+- The server upserts by `(user, id)`: a replay with the same id and the same
+  `updated_at` is `duplicate` (no change); a newer `updated_at` is `applied`
+  (last-write-wins); an older one is `conflict` and the response carries the
+  server version. An id that belongs to another user is `rejected` as
+  `not_found` (never reveals ownership).
+- An `updated_at` more than 24 hours in the future is replaced by the server
+  time and the item is flagged `clock_skew`.
 - Protocol detail in `../architecture/offline-sync.md`.
 
 Edge cases:
 
-- **Duplicate offline logs.** The same check-in sent twice (retry after a
-  timeout) has the same `client_id`: one row.
-- **The same habit logged on two offline devices.** Two different
-  `client_id`s: both rows are kept and summed (R3). That is correct: they are
-  two check-ins.
-- **Edit of a log on two devices.** Same `client_id`, two `updated_at`: the
-  latest wins, the other goes to `rejected`.
-- **Clock skew.** The server rejects an `updated_at` more than 24 hours in the
-  future, replacing it with the server time and flagging the entry.
+- **Duplicate offline logs.** The same check-in sent twice: same id, one row.
+- **The same habit logged on two devices.** Two ids: both rows kept and
+  summed (R3), except where a uniqueness constraint applies (same
+  `checkin_index`, or a second log of a negative habit on one day): the later
+  one is `rejected` with `checkin_already_logged`.
+- **Soft-deleted habit.** Logs pushed for it are `rejected` with `not_found`.
 
-### R14. Calendar block removed
+### R14. Calendar series removed
 
-- When an incremental sync reports a linked block or series as cancelled or
-  missing, the habit keeps `link_mode = calendar`, gets
-  `linked_block_status = orphaned` and keeps all history and sessions.
-- The Today view shows the habit with a notice "Calendar block no longer
-  exists" and offers: relink to another block, convert to a free habit, or
-  archive. Nothing is deleted automatically.
-- A session cannot start on an orphaned habit until it is relinked.
+- When a sync no longer finds a linked series (deleted, or its source
+  excluded, or the connection removed), the series gets `is_active = false`,
+  each linked habit gets `calendar_link_broken = true`, and a
+  `calendar_link_broken` notification is created. Nothing is deleted.
+- The habit keeps `link_type = calendar` and its history. The user relinks it
+  to another series or changes it to `free` with `PATCH /habits/{id}`.
+- A series that comes back clears the flag on the next sync.
 
 ## Sessions
 
-### R15. A session needs a linked habit and a connected calendar
+### R15. Session preconditions
 
-- Starting a session requires an active `CalendarConnection` and a habit with
-  `link_mode = calendar` and `linked_block_status = active`. Validated on the
-  client (button disabled with reason) and on the server (422 with a problem
-  detail, `../api/README.md`).
-- Free habits never have sessions. Manual logs are the only way to add time to
-  them.
+- A session needs: an active `CalendarConnection`, a habit with
+  `link_type = calendar`, `calendar_link_broken = false`, unit `minutes` or
+  `hours`, not deleted. Each failure answers `422` with a stable code:
+  `focus_calendar_not_connected`, `focus_habit_not_linked`,
+  `focus_calendar_link_broken`, `focus_unit_not_time`.
+- At most one `in_progress` session per user (`409 focus_session_running`).
+- Validated on the client too (start disabled with the reason).
 
-### R16. Only real focus minutes count
+### R16. Only real focus time counts
 
-- A session has `started_at`, optional pauses (`paused_at`, `resumed_at`
-  pairs), `ended_at` and `focus_seconds` = sum of work intervals actually
-  elapsed, excluding pauses and breaks. Skipping a break adds no focus time.
-- The timer is derived from timestamps, never from an interval counter, so a
-  backgrounded tab, a locked phone or an offline device compute the same
-  value when they resume.
-- Finishing early keeps the focus seconds accumulated so far. A session is
-  never deleted because it was short.
-- At finish, the session creates or updates one `HabitLog` per `local_date`
-  with `source = session`, value = focus minutes converted to the habit unit
-  (minutes or hours; sessions are not allowed on habits with other units).
+- The client keeps the timer from `started_at` and its own pause history
+  (timestamps, never an interval counter) and reports `focused_seconds` when
+  it closes the session. The server stores what it receives after checking
+  `0 <= focused_seconds <= ended_at - started_at`
+  (`focus_seconds_exceed_duration` otherwise). A session longer than 24
+  hours is rejected (`validation_error`).
+- `status = completed` when the planned cycles finished, `interrupted` when
+  the user stopped early: both keep their focused seconds.
+- Manual sessions (`source = manual`) are created closed, with `started_at`,
+  `ended_at` and `focused_seconds`, under the same check.
+- The time of a calendar-linked habit measured in minutes or hours is the sum
+  of its sessions; `HabitLog`s are refused on it
+  (`422 habit_tracked_by_sessions`).
+- **Session across midnight**: its focused seconds are attributed to each
+  local date in proportion to the wall-clock overlap of
+  `[started_at, ended_at]` with that date (remainder to the last date).
+- **Block in progress**: when an included instance of the habit's series is
+  in progress at `started_at`, the start response returns it as
+  `suggested_event_instance`; the client attaches it with `event_instance`.
 
-Example: minimum 2 h, target 4 h. Two sessions of 1 h 15 min each log 2.5 h:
-met, not fully achieved.
+Example: habit "Deep work", minimum 2 h, target 4 h. Two sessions of 75
+focused minutes give 2.5 h: `met_minimum`, not `met_target`.
 
-Edge cases:
+### R17. Planned versus focused time
 
-- **Session across midnight.** Focus seconds are split at the user's local
-  midnight into two `HabitLog`s, one per `local_date`, each with its own
-  `client_id` derived deterministically from the session id and the date.
-- **Session across a week boundary.** Same split; each part counts in its
-  week.
-- **Device sleeps mid-session.** On resume the client recomputes elapsed time
-  from `started_at` and the pause history; if the work interval ended while
-  asleep, the session is marked ended at the planned end time.
-- **Block in progress.** If a cached calendar block of the linked series is in
-  progress at `started_at`, the session stores its `calendar_event_id`.
-
-### R17. Manual logs on linked habits
-
-- Allowed, with `source = manual`. Dashboards show session time and manual time
-  separately (`planned_vs_logged`). The weekly report sums both.
+- Planned hours of a linked habit in a range are the durations of the
+  non-cancelled, non-all-day instances of its series in that range.
+- Dashboards and the weekly report show planned hours against focused hours,
+  split `timer` and `manual`.
 
 ## Gamification
 
 ### R18. Coins
 
-- Parameters (server configuration, values in `../VARIABLES.md`):
-  `COINS_PER_MET_PERIOD` (5), `COINS_PER_FULL_ACHIEVEMENT` (5, extra on top
-  of met), `COINS_PER_CLEAN_DAY` (5, negative habits), `COINS_MILESTONE_BONUS`
-  (5, per milestone).
-- Example: a positive daily habit that reaches its target earns 10 coins for
-  the day (5 met plus 5 full achievement); a week of clean days on a negative
-  habit earns 35 coins; reaching the 7-day milestone adds 5.
-- Coins are granted when a period closes as met (or a day closes clean), by
-  the nightly job, never at check-in time, so an edit within the period cannot
-  farm coins. Each grant is one `CoinTransaction` with `kind = earn` and a
-  reference to the habit and period.
-- A later edit that unmakes a met period creates a compensating
-  `CoinTransaction` with `kind = adjust`; balances can go to zero but never
-  below.
+- Settings (server configuration, `../VARIABLES.md`): `COINS_PER_MINIMUM`
+  for a period that closes `met_minimum`, and `COINS_PER_TARGET` extra when it
+  also closes `met_target`. A clean period of a negative habit is
+  `met_minimum`.
+- Coins are granted by the evaluation job when a period closes, never at
+  check-in. Each grant is one `CoinTransaction` with
+  `idempotency_key = earn:<habit>:<period_start>:<reason>`: one payment per
+  habit, period and reason, whatever the number of re-evaluations.
+- A re-evaluation that turns a paid period into a failed one writes an
+  `adjustment` with the negative amount (key `adjust:<habit>:<period_start>:<reason>`);
+  the balance never goes below zero (the adjustment is capped).
+- Frozen periods earn nothing.
+- `User.coin_balance` is the cached sum of the transactions.
 
 ### R19. Streak freeze
 
-- Price: `STREAK_FREEZE_COST` coins (100). Buying creates a `StreakFreeze`
-  with `status = available` and a `CoinTransaction` with `kind = spend`.
-- When the nightly job finds a missed period on a habit with a streak of at
-  least one period, and the user has an available freeze, it applies the
-  freeze automatically (`status = used`, `habit`, `period_start`) and the
-  period counts as compliant for streak purposes only: no coins are earned for
-  a frozen period and it does not count toward the 30 periods of R8.
-- At most one freeze per habit per week (`MAX_FREEZES_PER_HABIT_WEEK`, default
-  1). The user can disable auto-apply per habit.
+- Bought with `STREAK_FREEZE_PRICE` coins (`POST /store/streak-freezes/purchase`,
+  `Idempotency-Key` required): one `StreakFreeze` `available` plus a
+  `streak_freeze_purchase` transaction. `422 insufficient_coins` otherwise.
+- Applied by the user (`POST /habits/{id}/streak-freeze` with
+  `period_start`) to a **closed, failed** period of that habit, within
+  `STREAK_FREEZE_WINDOW_HOURS` (48) after the period closed. The period gets
+  `protected_by_freeze = true`, the freeze becomes `used`, and the streak and
+  milestones are recomputed.
+- Errors: `freeze_not_available`, `period_not_closed`, `period_not_failed`,
+  `freeze_window_closed`, `period_already_protected`.
+- A protected period keeps the streak alive, earns no coins and does not
+  count toward R8.
 
 ## Import
 
 ### R20. CSV import
 
-- The template has one row per habit with columns: `title`, `description`,
-  `type` (`positive` | `negative`), `category` (name, created if missing after
-  confirmation), `link_mode` (`free` only in CSV; calendar links are made in
-  the app), `unit`, `minimum`, `target`, `frequency`, `weekdays`
-  (`mon,tue,...`), `times_per_period`, `reminders` (`HH:MM;HH:MM`).
-- Each row is validated with the same rules as the habit form. Errors are
-  reported per row and field. The user chooses "import valid rows" or "fix and
-  retry".
-- Import is online-only in the MVP (it runs on the server and can create many
-  rows); the UI says so when offline.
+- `GET /imports/habits/template` returns a UTF-8 CSV with the English header
+  `title,description,kind,category,unit,minimum,target,frequency,schedule_days,times_per_period,checkins_per_day,reminders`
+  and one example row commented with `#`.
+- `link_type` is always `free` in CSV; calendar links are made in the app.
+  `category` is a name, created on confirm when missing. `schedule_days` is
+  ISO numbers separated by `;` (`1;3;5`); `reminders` is `HH:MM` values
+  separated by `;`.
+- `POST /imports/habits` (multipart, at most 1 MB and 500 data rows, UTF-8
+  with or without BOM, CSV content type checked) validates every row with the
+  habit rules and returns the job with a preview and per-row errors
+  (`row`, `field`, `code`, `message` in the user's locale). Nothing is created.
+- `POST /imports/{id}/confirm` with `mode = all` (refused with
+  `import_has_errors` if any row failed) or `mode = valid_only` creates the
+  habits in one transaction. A job expires after `IMPORT_TTL_HOURS` (24).
+- Online only; the UI says so when offline.

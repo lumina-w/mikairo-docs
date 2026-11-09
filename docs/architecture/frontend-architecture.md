@@ -37,17 +37,19 @@ Three layers, each with one job:
 1. **Server state cache**: TanStack Query (or an equivalent) for REST reads
    that are not synced tables (profile, calendar list, import results). Keyed
    by endpoint; persisted to IndexedDB so screens open offline.
-2. **Local database**: Dexie tables mirroring the synced entities (`habits`,
-   `categories`, `habit_logs`, `focus_sessions`, `focus_presets`,
-   `coin_transactions`, `streak_freezes`, `milestones`, `weekly_reports`,
-   `calendar_events`) plus `outbox`, `sync_state` and `sync_rejections`.
+2. **Local database**: Dexie tables mirroring the entities of
+   `GET /sync/pull` (`categories`, `habits`, `reminders`, `habit_logs`,
+   `focus_sessions`, `focus_presets`, `period_results`, `milestones`,
+   `notifications`) plus `outbox`, `sync_state` and `sync_rejections`. Wallet,
+   weekly reports and calendar events are REST reads kept by the server state
+   cache.
    Views read with live queries so the UI updates on any local write.
 3. **UI state**: component state and a small store for cross-view concerns
    (active session timer, online status, pending outbox count, selected
    dashboard filter).
 
 Business rule computations that the UI needs offline (period value, met /
-fully achieved, streak, at risk, week header) live in a pure TypeScript module
+met target, streak, at risk, week header) live in a pure TypeScript module
 mirroring `../product/business-rules.md`, with the same identifiers (R3, R5,
 ...) in test names. The server remains the source of truth: after a sync, the
 server-computed evaluations replace local estimates.
@@ -61,8 +63,8 @@ sequenceDiagram
     participant Outbox
     participant SW as Service worker
     participant API as /api/v1/sync/
-    UI->>Dexie: write HabitLog (client_id, updated_at, local_date)
-    UI->>Outbox: enqueue {entity, client_id, op, payload}
+    UI->>Dexie: write HabitLog (id, updated_at, local_date)
+    UI->>Outbox: enqueue {entity, op, data}
     Dexie-->>UI: live query re-renders
     Note over Outbox,API: when online, on app open, or every N minutes
     Outbox->>API: POST push (batch, ordered)
@@ -72,8 +74,10 @@ sequenceDiagram
     API-->>Dexie: changed rows since cursor
 ```
 
-- Every client-created row has a `client_id` (UUID v4) and `updated_at`;
-  protocol in `offline-sync.md`.
+- Logs and focus sessions are created with an `id` (UUID v4) generated on the
+  device and carry `updated_at`; categories, habits, reminders and presets
+  are edited online and pulled for offline reading. Protocol in
+  `offline-sync.md`.
 - The outbox replays in insertion order and stops on a network failure; a 4xx
   other than 409 removes the entry and records a readable rejection; 409 (a
   conflict the server resolved) stores the server version and the rejected
