@@ -9,6 +9,8 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Changed
 
+- 09-11-2026: R6 exception decided by the owner: rule edits on the habit's
+  creation day apply at once.
 - 09-11-2026: ERD fields found while building module 3 of `kairo-back`:
   `Habit.start_date`, `config_effective_from`, `consolidation_from`, the
   meaning of `HabitLog.updated_at`; R2 and R4 clarify the first period and

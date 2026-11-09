@@ -119,6 +119,9 @@ Edge cases:
 - When the frequency changes, `effective_from` is the first boundary of the
   **new** frequency on or after the end of the current period (daily to weekly
   on a Wednesday: the next week start).
+- Exception: on the habit's creation day (`start_date` is today) the change
+  applies at once and replaces the first version, since the habit is still
+  being set up (owner decision, 09-11-2026).
 - Every `PeriodResult` points at the `HabitConfigVersion` that governed it, so
   history keeps the rules in force at the time.
 - Title, description, category, reminders and calendar series apply at once.
