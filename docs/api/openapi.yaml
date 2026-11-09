@@ -1,0 +1,1745 @@
+# Design document only. No endpoint described here exists yet.
+# Conventions: docs/api/README.md. Readable reference: docs/api/endpoints.md.
+# Domains are declared in docs/VARIABLES.md.
+openapi: 3.1.0
+info:
+  title: Kairo API (design)
+  version: 0.0.0-design
+  summary: MVP REST API of Kairo, design document.
+  description: |
+    Design-time specification of the Kairo MVP API. Authentication is a
+    session cookie (httpOnly) plus a CSRF header on unsafe methods. Errors use
+    RFC 9457 problem details. Lists use cursor pagination. Every resource is
+    scoped to the authenticated user.
+  license:
+    name: Proprietary, all rights reserved, Lúmina W S.A.S
+servers:
+  - url: https://app.kairo.co/api/v1
+    description: Production (APP_DOMAIN, proposed)
+  - url: https://stg.kairo.co/api/v1
+    description: Staging (STAGING_APP_DOMAIN, proposed)
+security:
+  - sessionCookie: []
+tags:
+  - name: meta
+  - name: auth
+  - name: account
+  - name: categories
+  - name: habits
+  - name: logs
+  - name: sessions
+  - name: calendar
+  - name: sync
+  - name: gamification
+  - name: reports
+  - name: notices
+  - name: import
+  - name: privacy
+
+paths:
+  /health:
+    get:
+      tags: [meta]
+      operationId: health
+      security: []
+      summary: Liveness probe
+      responses:
+        '200':
+          description: Alive
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, const: ok }
+  /meta:
+    get:
+      tags: [meta]
+      operationId: getMeta
+      security: []
+      summary: Public client configuration
+      responses:
+        '200':
+          description: Configuration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meta' }
+
+  /auth/csrf:
+    get:
+      tags: [auth]
+      operationId: getCsrfToken
+      security: []
+      summary: Issue a CSRF token for unsafe requests
+      responses:
+        '200':
+          description: Token
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [csrf_token]
+                properties:
+                  csrf_token: { type: string }
+  /auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      security: []
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '202':
+          description: Accepted. A verification email is sent if the address can register. Same response for existing emails.
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/verify-email:
+    post:
+      tags: [auth]
+      operationId: verifyEmail
+      security: []
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key]
+              properties:
+                key: { type: string }
+      responses:
+        '200':
+          description: Verified and signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/verify-email/resend:
+    post:
+      tags: [auth]
+      operationId: resendVerification
+      security: []
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailOnly' }
+      responses:
+        '202': { description: Accepted, same response whether or not the email exists }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      security: []
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        '200':
+          description: Signed in. Sets the session cookie.
+          headers:
+            Set-Cookie: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      responses:
+        '204': { description: Signed out }
+  /auth/password/forgot:
+    post:
+      tags: [auth]
+      operationId: forgotPassword
+      security: []
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailOnly' }
+      responses:
+        '202': { description: Accepted, same response whether or not the email exists }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/password/reset:
+    post:
+      tags: [auth]
+      operationId: resetPassword
+      security: []
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, password]
+              properties:
+                key: { type: string }
+                password: { type: string, format: password, minLength: 12 }
+      responses:
+        '204': { description: Password changed, every other session invalidated }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/password/change:
+    post:
+      tags: [auth]
+      operationId: changePassword
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [new_password]
+              properties:
+                current_password: { type: string, format: password, description: Required unless the account has no usable password (Google-only) }
+                new_password: { type: string, format: password, minLength: 12 }
+      responses:
+        '204': { description: Changed, every other session invalidated }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/google/start:
+    post:
+      tags: [auth]
+      operationId: startGoogleSignIn
+      security: []
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      responses:
+        '200':
+          description: Authorization URL (scopes openid email profile)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthorizationUrl' }
+  /auth/google/callback:
+    get:
+      tags: [auth]
+      operationId: googleSignInCallback
+      security: []
+      parameters:
+        - { name: code, in: query, required: true, schema: { type: string } }
+        - { name: state, in: query, required: true, schema: { type: string } }
+      responses:
+        '302': { description: Redirect to the PWA, session cookie set }
+        '400': { $ref: '#/components/responses/ValidationError' }
+  /auth/sessions:
+    get:
+      tags: [auth]
+      operationId: listSessions
+      responses:
+        '200':
+          description: Active sessions of the user
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ActiveSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    delete:
+      tags: [auth]
+      operationId: signOutEverywhere
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      responses:
+        '204': { description: Every session except the current one revoked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me:
+    get:
+      tags: [account]
+      operationId: getMe
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [account]
+      operationId: updateMe
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserUpdate' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /categories:
+    get:
+      tags: [categories]
+      operationId: listCategories
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of categories
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [categories]
+      operationId: createCategory
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Category' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /categories/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [categories]
+      operationId: getCategory
+      responses:
+        '200':
+          description: Category
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Category' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [categories]
+      operationId: updateCategory
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Category' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [categories]
+      operationId: deleteCategory
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - name: reassign_to
+          in: query
+          description: Category that receives the habits. Required when the category has habits.
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /habits:
+    get:
+      tags: [habits]
+      operationId: listHabits
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/HabitStatus' } }
+        - { name: category, in: query, schema: { type: string, format: uuid } }
+        - { name: type, in: query, schema: { $ref: '#/components/schemas/HabitType' } }
+      responses:
+        '200':
+          description: Page of habits
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HabitPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [habits]
+      operationId: createHabit
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HabitInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Habit' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+  /habits/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [habits]
+      operationId: getHabit
+      responses:
+        '200':
+          description: Habit
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Habit' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [habits]
+      operationId: updateHabit
+      description: Changes to minimum, target, unit or frequency apply from the current period (rule R6).
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HabitInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Habit' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [habits]
+      operationId: deleteHabit
+      description: Soft delete (rule R7).
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /habits/{id}/archive:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [habits]
+      operationId: archiveHabit
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      responses:
+        '200':
+          description: Archived (reason manual)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Habit' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /habits/{id}/unarchive:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [habits]
+      operationId: unarchiveHabit
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      responses:
+        '200':
+          description: Active again
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Habit' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /habits/{id}/relink:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [habits]
+      operationId: relinkHabit
+      description: Relink an orphaned linked habit to another block, or convert it to a free habit (rule R14).
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CalendarLink' }
+      responses:
+        '200':
+          description: Relinked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Habit' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /habits/{id}/evaluations:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [habits]
+      operationId: listHabitEvaluations
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Closed period evaluations
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvaluationPage' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /habit-logs:
+    get:
+      tags: [logs]
+      operationId: listHabitLogs
+      parameters:
+        - { name: habit, in: query, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - { name: source, in: query, schema: { $ref: '#/components/schemas/LogSource' } }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of logs
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HabitLogPage' }
+    post:
+      tags: [logs]
+      operationId: createHabitLog
+      description: Online convenience; the PWA normally writes through /sync/push. Upsert by client_id (rule R13).
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HabitLogInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HabitLog' }
+        '200':
+          description: Already existed with the same client_id
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HabitLog' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+  /habit-logs/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [logs]
+      operationId: updateHabitLog
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HabitLogInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HabitLog' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [logs]
+      operationId: deleteHabitLog
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      responses:
+        '204': { description: Deleted (tombstone) }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /focus-presets:
+    get:
+      tags: [sessions]
+      operationId: listFocusPresets
+      responses:
+        '200':
+          description: Presets of the user
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/FocusPreset' }
+    post:
+      tags: [sessions]
+      operationId: createFocusPreset
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FocusPresetInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FocusPreset' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+  /focus-presets/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [sessions]
+      operationId: updateFocusPreset
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FocusPresetInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FocusPreset' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [sessions]
+      operationId: deleteFocusPreset
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      responses:
+        '204': { description: Deleted; sessions keep their snapshot }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /focus-sessions:
+    get:
+      tags: [sessions]
+      operationId: listFocusSessions
+      parameters:
+        - { name: habit, in: query, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of sessions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FocusSessionPage' }
+    post:
+      tags: [sessions]
+      operationId: startFocusSession
+      description: Requires an active calendar connection and a linked habit with an active block (rule R15).
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FocusSessionStart' }
+      responses:
+        '201':
+          description: Started
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FocusSession' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '422': { $ref: '#/components/responses/SessionPrecondition' }
+  /focus-sessions/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [sessions]
+      operationId: getFocusSession
+      responses:
+        '200':
+          description: Session
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FocusSession' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /focus-sessions/{id}/{action}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: action
+        in: path
+        required: true
+        schema: { type: string, enum: [pause, resume, skip-break, finish] }
+    post:
+      tags: [sessions]
+      operationId: actOnFocusSession
+      description: State transition. Each request carries the device instant of the action; the server recomputes focus time from timestamps (rule R16).
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [at]
+              properties:
+                at: { type: string, format: date-time }
+      responses:
+        '200':
+          description: New state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FocusSession' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /calendar/connections:
+    get:
+      tags: [calendar]
+      operationId: listCalendarConnections
+      responses:
+        '200':
+          description: Connections (tokens never included)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CalendarConnection' }
+    post:
+      tags: [calendar]
+      operationId: startCalendarConnection
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider]
+              properties:
+                provider: { $ref: '#/components/schemas/CalendarProvider' }
+      responses:
+        '200':
+          description: Authorization URL (scope calendar.readonly, PKCE, signed state)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthorizationUrl' }
+  /calendar/connections/callback:
+    get:
+      tags: [calendar]
+      operationId: calendarConnectionCallback
+      parameters:
+        - { name: code, in: query, required: true, schema: { type: string } }
+        - { name: state, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Connected; calendars available for selection
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalendarConnection' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+  /calendar/connections/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [calendar]
+      operationId: updateCalendarSelection
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [selected_calendar_ids]
+              properties:
+                selected_calendar_ids:
+                  type: array
+                  items: { type: string }
+      responses:
+        '200':
+          description: Selection saved; deselected calendars purged
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalendarConnection' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [calendar]
+      operationId: disconnectCalendar
+      description: Revokes the token, deletes cached events, marks linked habits orphaned (rule R14).
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      responses:
+        '204': { description: Disconnected }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /calendar/connections/{id}/calendars:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [calendar]
+      operationId: listRemoteCalendars
+      responses:
+        '200':
+          description: Calendars of the connected account
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/RemoteCalendar' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /calendar/connections/{id}/sync:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [calendar]
+      operationId: requestCalendarSync
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      responses:
+        '202': { description: Sync enqueued }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /calendar/events:
+    get:
+      tags: [calendar]
+      operationId: listCachedEvents
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: series, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Cached events of selected calendars
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CalendarEvent' }
+
+  /sync/push:
+    post:
+      tags: [sync]
+      operationId: syncPush
+      description: Idempotent by client_id, last-write-wins by updated_at (rule R13, docs/architecture/offline-sync.md).
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SyncPushRequest' }
+      responses:
+        '200':
+          description: Per-entry result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncPushResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '413': { description: Too many entries or payload too large }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /sync/pull:
+    get:
+      tags: [sync]
+      operationId: syncPull
+      parameters:
+        - { name: cursor, in: query, schema: { type: integer, format: int64, minimum: 0 } }
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Changes since the cursor
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncPullResponse' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /coins:
+    get:
+      tags: [gamification]
+      operationId: getCoins
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Balance and transactions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [balance, results, has_more]
+                properties:
+                  balance: { type: integer, minimum: 0 }
+                  results:
+                    type: array
+                    items: { $ref: '#/components/schemas/CoinTransaction' }
+                  next_cursor: { type: [string, 'null'] }
+                  has_more: { type: boolean }
+  /streak-freezes:
+    get:
+      tags: [gamification]
+      operationId: listStreakFreezes
+      responses:
+        '200':
+          description: Freezes of the user
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/StreakFreeze' }
+    post:
+      tags: [gamification]
+      operationId: buyStreakFreeze
+      description: Costs STREAK_FREEZE_COST coins (rule R19).
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: Purchased
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StreakFreeze' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /milestones:
+    get:
+      tags: [gamification]
+      operationId: listMilestones
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [new, seen] } }
+      responses:
+        '200':
+          description: Milestones
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Milestone' }
+  /milestones/{id}/seen:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [gamification]
+      operationId: markMilestoneSeen
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      responses:
+        '204': { description: Marked }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /reports/week-header:
+    get:
+      tags: [reports]
+      operationId: getWeekHeader
+      parameters:
+        - { name: date, in: query, description: Any local date of the week, default today, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Week number and range (rule R12)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WeekHeader' }
+  /reports/weekly:
+    get:
+      tags: [reports]
+      operationId: listWeeklyReports
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Weekly reports, newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WeeklyReportPage' }
+  /reports/weekly/{week_start}:
+    get:
+      tags: [reports]
+      operationId: getWeeklyReport
+      parameters:
+        - { name: week_start, in: path, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Report (rule R11)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WeeklyReport' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /reports/dashboard:
+    get:
+      tags: [reports]
+      operationId: getDashboard
+      parameters:
+        - name: range
+          in: query
+          required: true
+          schema: { type: string, enum: [week, month, quarter] }
+        - { name: anchor, in: query, description: Local date inside the range, default today, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Dashboard aggregates
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dashboard' }
+
+  /notices:
+    get:
+      tags: [notices]
+      operationId: listNotices
+      parameters:
+        - { name: unread, in: query, schema: { type: boolean } }
+      responses:
+        '200':
+          description: In-app notices
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Notice' }
+  /notices/{id}/read:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [notices]
+      operationId: markNoticeRead
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      responses:
+        '204': { description: Marked }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /imports/habits/template:
+    get:
+      tags: [import]
+      operationId: downloadHabitTemplate
+      responses:
+        '200':
+          description: CSV template (rule R20)
+          content:
+            text/csv:
+              schema: { type: string }
+  /imports/habits:
+    post:
+      tags: [import]
+      operationId: importHabits
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, mode]
+              properties:
+                file: { type: string, contentEncoding: binary }
+                mode: { type: string, enum: [validate, import_valid_rows, all_or_nothing] }
+      responses:
+        '200':
+          description: Result with per-row errors
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportResult' }
+        '202':
+          description: Large file, job enqueued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportResult' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '413': { description: File too large }
+  /imports/habits/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [import]
+      operationId: getImportJob
+      responses:
+        '200':
+          description: Job status and report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportResult' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /privacy/exports:
+    post:
+      tags: [privacy]
+      operationId: requestExport
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Export enqueued; an email arrives when ready
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DataExport' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /privacy/exports/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [privacy]
+      operationId: getExport
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DataExport' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /privacy/exports/{id}/download:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [privacy]
+      operationId: downloadExport
+      parameters:
+        - { name: token, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Archive (JSON and CSV)
+          content:
+            application/zip:
+              schema: { type: string, contentEncoding: binary }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /privacy/deletion:
+    post:
+      tags: [privacy]
+      operationId: requestAccountDeletion
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password: { type: string, format: password, description: Required for accounts with a password }
+      responses:
+        '202': { description: Confirmation email sent }
+        '400': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [privacy]
+      operationId: cancelAccountDeletion
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      responses:
+        '204': { description: Cancelled during the grace period }
+  /privacy/deletion/confirm:
+    post:
+      tags: [privacy]
+      operationId: confirmAccountDeletion
+      security: []
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key]
+              properties:
+                key: { type: string }
+      responses:
+        '202': { description: Confirmed; executes after the grace period }
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: sessionid
+      description: httpOnly, Secure, SameSite=Lax session cookie. Unsafe methods also need the X-CSRFToken header.
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    From:
+      name: from
+      in: query
+      description: Local date, inclusive
+      schema: { type: string, format: date }
+    To:
+      name: to
+      in: query
+      description: Local date, inclusive
+      schema: { type: string, format: date }
+    CsrfHeader:
+      name: X-CSRFToken
+      in: header
+      required: true
+      schema: { type: string }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: { type: string, format: uuid }
+
+  responses:
+    ValidationError:
+      description: Invalid input
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Not allowed in the current state (for example email not verified)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Not found or not owned by the user
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: Conflict with the current state
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    SessionPrecondition:
+      description: A focus session precondition failed (rule R15)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    RateLimited:
+      description: Too many requests
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 problem details
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+
+    Meta:
+      type: object
+      properties:
+        app_name: { type: string }
+        languages: { type: array, items: { $ref: '#/components/schemas/Language' } }
+        google_sign_in_enabled: { type: boolean }
+
+    Language: { type: string, enum: [es, en] }
+    Weekday: { type: string, enum: [mon, tue, wed, thu, fri, sat, sun] }
+    HabitType: { type: string, enum: [positive, negative] }
+    HabitStatus: { type: string, enum: [active, archived] }
+    LinkMode: { type: string, enum: [calendar, free] }
+    Unit: { type: string, enum: [minutes, hours, liters, grams, times, check] }
+    Frequency: { type: string, enum: [daily, weekly, monthly] }
+    LogSource: { type: string, enum: [manual, session] }
+    CalendarProvider: { type: string, enum: [google_calendar] }
+
+    EmailOnly:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+    RegisterRequest:
+      type: object
+      required: [email, password, accepted_policy_version]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password, minLength: 12 }
+        display_name: { type: string, maxLength: 80 }
+        language: { $ref: '#/components/schemas/Language' }
+        timezone: { type: string, description: IANA timezone }
+        accepted_policy_version: { type: string }
+        sensitive_data_consent: { type: boolean, default: false }
+    AuthorizationUrl:
+      type: object
+      required: [authorization_url]
+      properties:
+        authorization_url: { type: string, format: uri }
+    ActiveSession:
+      type: object
+      properties:
+        id: { type: string }
+        user_agent: { type: string }
+        last_seen_at: { type: string, format: date-time }
+        current: { type: boolean }
+
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid, readOnly: true }
+        email: { type: string, format: email, readOnly: true }
+        email_verified: { type: boolean, readOnly: true }
+        display_name: { type: string }
+        timezone: { type: string }
+        week_start_day: { $ref: '#/components/schemas/Weekday' }
+        language: { $ref: '#/components/schemas/Language' }
+        coin_balance: { type: integer, readOnly: true }
+        has_usable_password: { type: boolean, readOnly: true }
+        sensitive_data_consent: { type: boolean }
+    UserUpdate:
+      type: object
+      properties:
+        display_name: { type: string, maxLength: 80 }
+        timezone: { type: string }
+        week_start_day: { $ref: '#/components/schemas/Weekday' }
+        language: { $ref: '#/components/schemas/Language' }
+        sensitive_data_consent: { type: boolean }
+
+    SyncFields:
+      type: object
+      properties:
+        client_id: { type: string, format: uuid }
+        updated_at: { type: string, format: date-time }
+        server_seq: { type: integer, format: int64, readOnly: true }
+
+    CategoryInput:
+      type: object
+      required: [name, color]
+      properties:
+        client_id: { type: string, format: uuid }
+        name: { type: string, maxLength: 40 }
+        color: { type: string, pattern: '^#[0-9A-Fa-f]{6}$' }
+    Category:
+      allOf:
+        - $ref: '#/components/schemas/CategoryInput'
+        - $ref: '#/components/schemas/SyncFields'
+        - type: object
+          properties:
+            id: { type: string, format: uuid, readOnly: true }
+            habit_count: { type: integer, readOnly: true }
+    CategoryPage:
+      type: object
+      required: [results, has_more]
+      properties:
+        results: { type: array, items: { $ref: '#/components/schemas/Category' } }
+        next_cursor: { type: [string, 'null'] }
+        has_more: { type: boolean }
+
+    Reminder:
+      type: object
+      required: [time_local]
+      properties:
+        id: { type: string, format: uuid, readOnly: true }
+        client_id: { type: string, format: uuid }
+        time_local: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+        weekdays: { type: [array, 'null'], items: { $ref: '#/components/schemas/Weekday' } }
+        enabled: { type: boolean, default: true }
+    CalendarLink:
+      type: object
+      description: Exactly one of event_id or series_id, or convert_to_free true.
+      properties:
+        connection_id: { type: string, format: uuid }
+        event_id: { type: [string, 'null'] }
+        series_id: { type: [string, 'null'] }
+        convert_to_free: { type: boolean, default: false }
+    HabitInput:
+      type: object
+      required: [type, title, category_id, link_mode, frequency]
+      properties:
+        client_id: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/HabitType' }
+        title: { type: string, maxLength: 80 }
+        description: { type: [string, 'null'], maxLength: 2000 }
+        category_id: { type: string, format: uuid }
+        link_mode: { $ref: '#/components/schemas/LinkMode' }
+        calendar_link: { $ref: '#/components/schemas/CalendarLink' }
+        unit: { oneOf: [{ $ref: '#/components/schemas/Unit' }, { type: 'null' }] }
+        minimum: { type: [number, 'null'], minimum: 0 }
+        target: { type: [number, 'null'], minimum: 0 }
+        frequency: { $ref: '#/components/schemas/Frequency' }
+        weekdays: { type: [array, 'null'], items: { $ref: '#/components/schemas/Weekday' } }
+        times_per_period: { type: [integer, 'null'], minimum: 1 }
+        allow_multiple_logs_per_day: { type: boolean, default: true }
+        auto_freeze_enabled: { type: boolean, default: true }
+        reminders: { type: array, items: { $ref: '#/components/schemas/Reminder' } }
+        sort_order: { type: integer }
+    Habit:
+      allOf:
+        - $ref: '#/components/schemas/HabitInput'
+        - $ref: '#/components/schemas/SyncFields'
+        - type: object
+          properties:
+            id: { type: string, format: uuid, readOnly: true }
+            status: { $ref: '#/components/schemas/HabitStatus' }
+            archived_at: { type: [string, 'null'], format: date-time, readOnly: true }
+            archive_reason: { type: [string, 'null'], enum: [auto, manual, null], readOnly: true }
+            linked_block_status: { type: [string, 'null'], enum: [active, orphaned, null], readOnly: true }
+            current_streak: { type: integer, readOnly: true }
+            longest_streak: { type: integer, readOnly: true }
+            current_period:
+              readOnly: true
+              type: object
+              properties:
+                period_start: { type: string, format: date }
+                period_end: { type: string, format: date }
+                value: { type: number }
+                outcome: { type: string, enum: [in_progress, met, fully_achieved, partial, clean, relapse] }
+                at_risk: { type: boolean }
+    HabitPage:
+      type: object
+      required: [results, has_more]
+      properties:
+        results: { type: array, items: { $ref: '#/components/schemas/Habit' } }
+        next_cursor: { type: [string, 'null'] }
+        has_more: { type: boolean }
+    Evaluation:
+      type: object
+      properties:
+        period_start: { type: string, format: date }
+        period_end: { type: string, format: date }
+        minimum_at_eval: { type: [number, 'null'] }
+        target_at_eval: { type: [number, 'null'] }
+        value: { type: number }
+        outcome: { type: string, enum: [met, fully_achieved, partial, missed, clean, relapse, frozen, not_due] }
+        streak_after: { type: integer }
+        coins_granted: { type: integer }
+    EvaluationPage:
+      type: object
+      required: [results, has_more]
+      properties:
+        results: { type: array, items: { $ref: '#/components/schemas/Evaluation' } }
+        next_cursor: { type: [string, 'null'] }
+        has_more: { type: boolean }
+
+    HabitLogInput:
+      type: object
+      required: [client_id, habit_id, local_date, logged_at, value, updated_at]
+      properties:
+        client_id: { type: string, format: uuid }
+        habit_id: { type: string, format: uuid }
+        local_date: { type: string, format: date }
+        logged_at: { type: string, format: date-time }
+        value: { type: number, minimum: 0 }
+        is_relapse: { type: boolean, default: false }
+        note: { type: [string, 'null'], maxLength: 280 }
+        updated_at: { type: string, format: date-time }
+    HabitLog:
+      allOf:
+        - $ref: '#/components/schemas/HabitLogInput'
+        - type: object
+          properties:
+            id: { type: string, format: uuid, readOnly: true }
+            source: { $ref: '#/components/schemas/LogSource' }
+            focus_session_id: { type: [string, 'null'], format: uuid, readOnly: true }
+            server_seq: { type: integer, format: int64, readOnly: true }
+    HabitLogPage:
+      type: object
+      required: [results, has_more]
+      properties:
+        results: { type: array, items: { $ref: '#/components/schemas/HabitLog' } }
+        next_cursor: { type: [string, 'null'] }
+        has_more: { type: boolean }
+
+    FocusPresetInput:
+      type: object
+      required: [name, work_minutes, break_minutes]
+      properties:
+        client_id: { type: string, format: uuid }
+        name: { type: string, maxLength: 40 }
+        work_minutes: { type: integer, minimum: 1, maximum: 240 }
+        break_minutes: { type: integer, minimum: 0, maximum: 60 }
+        cycles: { type: [integer, 'null'], minimum: 1 }
+        long_break_minutes: { type: [integer, 'null'], minimum: 1, maximum: 120 }
+        long_break_every: { type: [integer, 'null'], minimum: 1 }
+    FocusPreset:
+      allOf:
+        - $ref: '#/components/schemas/FocusPresetInput'
+        - $ref: '#/components/schemas/SyncFields'
+        - type: object
+          properties:
+            id: { type: string, format: uuid, readOnly: true }
+    FocusSessionStart:
+      type: object
+      required: [client_id, habit_id, started_at, device_id]
+      properties:
+        client_id: { type: string, format: uuid }
+        habit_id: { type: string, format: uuid }
+        preset_id: { type: [string, 'null'], format: uuid }
+        preset_snapshot: { $ref: '#/components/schemas/FocusPresetInput' }
+        started_at: { type: string, format: date-time }
+        device_id: { type: string }
+    FocusSession:
+      type: object
+      properties:
+        id: { type: string, format: uuid, readOnly: true }
+        client_id: { type: string, format: uuid }
+        habit_id: { type: string, format: uuid }
+        preset_snapshot: { $ref: '#/components/schemas/FocusPresetInput' }
+        calendar_event_id: { type: [string, 'null'], format: uuid }
+        device_id: { type: string }
+        started_at: { type: string, format: date-time }
+        ended_at: { type: [string, 'null'], format: date-time }
+        pauses:
+          type: array
+          items:
+            type: object
+            properties:
+              paused_at: { type: string, format: date-time }
+              resumed_at: { type: [string, 'null'], format: date-time }
+        cycles_completed: { type: integer }
+        focus_seconds: { type: integer, readOnly: true }
+        status: { type: string, enum: [working, paused, on_break, finished] }
+        updated_at: { type: string, format: date-time }
+    FocusSessionPage:
+      type: object
+      required: [results, has_more]
+      properties:
+        results: { type: array, items: { $ref: '#/components/schemas/FocusSession' } }
+        next_cursor: { type: [string, 'null'] }
+        has_more: { type: boolean }
+
+    CalendarConnection:
+      type: object
+      description: Tokens are never part of any response.
+      properties:
+        id: { type: string, format: uuid }
+        provider: { $ref: '#/components/schemas/CalendarProvider' }
+        account_email: { type: string }
+        status: { type: string, enum: [active, reauth_required, revoked] }
+        selected_calendar_ids: { type: array, items: { type: string } }
+        last_sync_at: { type: [string, 'null'], format: date-time }
+    RemoteCalendar:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        primary: { type: boolean }
+        selected: { type: boolean }
+    CalendarEvent:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        calendar_id: { type: string }
+        provider_event_id: { type: string }
+        series_id: { type: [string, 'null'] }
+        title: { type: string }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        is_all_day: { type: boolean }
+        status: { type: string, enum: [confirmed, tentative, cancelled] }
+
+    SyncEntity:
+      type: string
+      enum: [category, habit, habit_log, focus_preset, focus_session]
+    SyncPushRequest:
+      type: object
+      required: [device_id, entries]
+      properties:
+        device_id: { type: string }
+        entries:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            required: [entity, op, client_id, updated_at]
+            properties:
+              entity: { $ref: '#/components/schemas/SyncEntity' }
+              op: { type: string, enum: [upsert, delete] }
+              client_id: { type: string, format: uuid }
+              updated_at: { type: string, format: date-time }
+              payload: { type: object }
+    SyncPushResponse:
+      type: object
+      required: [accepted, rejected, server_cursor]
+      properties:
+        accepted:
+          type: array
+          items:
+            type: object
+            properties:
+              entity: { $ref: '#/components/schemas/SyncEntity' }
+              client_id: { type: string, format: uuid }
+              row: { type: object }
+              flags: { type: array, items: { type: string, enum: [clock_skew] } }
+        rejected:
+          type: array
+          items:
+            type: object
+            properties:
+              entity: { $ref: '#/components/schemas/SyncEntity' }
+              client_id: { type: string, format: uuid }
+              reason: { type: string, enum: [conflict_older, validation, not_found, forbidden] }
+              errors: { type: object }
+              server_version: { type: [object, 'null'] }
+        server_cursor: { type: integer, format: int64 }
+    SyncPullResponse:
+      type: object
+      required: [changes, next_cursor, has_more]
+      properties:
+        changes:
+          type: array
+          items:
+            type: object
+            properties:
+              entity:
+                type: string
+                enum: [category, habit, habit_log, focus_preset, focus_session, habit_period_evaluation, coin_transaction, streak_freeze, milestone, weekly_report, calendar_event]
+              op: { type: string, enum: [upsert, delete] }
+              server_seq: { type: integer, format: int64 }
+              row: { type: object }
+        next_cursor: { type: integer, format: int64 }
+        has_more: { type: boolean }
+
+    CoinTransaction:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [earn, spend, adjust] }
+        amount: { type: integer }
+        balance_after: { type: integer }
+        habit_id: { type: [string, 'null'], format: uuid }
+        period_start: { type: [string, 'null'], format: date }
+        reason: { type: string }
+        created_at: { type: string, format: date-time }
+    StreakFreeze:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [available, used, expired] }
+        purchased_at: { type: string, format: date-time }
+        used_on_habit_id: { type: [string, 'null'], format: uuid }
+        used_for_period_start: { type: [string, 'null'], format: date }
+    Milestone:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        habit_id: { type: string, format: uuid }
+        threshold_days: { type: integer, enum: [7, 14, 30, 90, 180, 365] }
+        reached_on: { type: string, format: date }
+        message: { type: string, description: Translated }
+        status: { type: string, enum: [new, seen] }
+
+    WeekHeader:
+      type: object
+      properties:
+        week_number: { type: integer }
+        week_start: { type: string, format: date }
+        week_end: { type: string, format: date }
+        label: { type: string, description: 'Localized, for example "Week 46 · Nov 9 to 15"' }
+    WeeklyReport:
+      type: object
+      properties:
+        week_start: { type: string, format: date }
+        week_end: { type: string, format: date }
+        week_number: { type: integer }
+        generated_at: { type: string, format: date-time }
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              habit_id: { type: string, format: uuid }
+              title: { type: string }
+              kind: { type: string, enum: [positive_daily, positive_period, negative] }
+              minimum: { type: [number, 'null'] }
+              average_or_total: { type: [number, 'null'] }
+              unit: { type: [string, 'null'] }
+              met: { type: [boolean, 'null'] }
+              clean_days: { type: [integer, 'null'] }
+              due_days: { type: [integer, 'null'] }
+              text: { type: string, description: Localized sentence }
+        totals:
+          type: object
+          properties:
+            habits_met: { type: integer }
+            habits_fully_achieved: { type: integer }
+            focus_minutes: { type: integer }
+            coins_earned: { type: integer }
+            freezes_used: { type: integer }
+    WeeklyReportPage:
+      type: object
+      required: [results, has_more]
+      properties:
+        results: { type: array, items: { $ref: '#/components/schemas/WeeklyReport' } }
+        next_cursor: { type: [string, 'null'] }
+        has_more: { type: boolean }
+    Dashboard:
+      type: object
+      properties:
+        range: { type: string, enum: [week, month, quarter] }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        indicators:
+          type: object
+          properties:
+            global_compliance: { type: number, minimum: 0, maximum: 1 }
+            longest_streak: { type: object, properties: { habit_id: { type: string, format: uuid }, value: { type: integer } } }
+            habits_at_risk: { type: array, items: { type: string, format: uuid } }
+            coins: { type: integer }
+        compliance_by_habit:
+          type: array
+          items: { type: object, properties: { habit_id: { type: string, format: uuid }, compliance: { type: number } } }
+        compliance_by_category:
+          type: array
+          items: { type: object, properties: { category_id: { type: string, format: uuid }, compliance: { type: number } } }
+        weekly_trend:
+          type: array
+          items: { type: object, properties: { week_start: { type: string, format: date }, compliance: { type: number } } }
+        heatmap:
+          type: array
+          items: { type: object, properties: { date: { type: string, format: date }, compliance: { type: number } } }
+        planned_vs_logged:
+          type: object
+          properties:
+            planned_minutes: { type: integer }
+            session_minutes: { type: integer }
+            manual_minutes: { type: integer }
+        focus_minutes_by_habit:
+          type: array
+          items: { type: object, properties: { habit_id: { type: string, format: uuid }, minutes: { type: integer } } }
+        focus_minutes_by_category:
+          type: array
+          items: { type: object, properties: { category_id: { type: string, format: uuid }, minutes: { type: integer } } }
+
+    Notice:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [archived, milestone, report_ready, block_orphaned, reauth_required] }
+        text: { type: string, description: Localized }
+        payload: { type: object }
+        created_at: { type: string, format: date-time }
+        read_at: { type: [string, 'null'], format: date-time }
+
+    ImportResult:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [validated, imported, partially_imported, failed, queued, running] }
+        row_count: { type: integer }
+        created_count: { type: integer }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              row: { type: integer }
+              field: { type: string }
+              message: { type: string, description: Localized }
+
+    DataExport:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [queued, running, ready, expired, failed] }
+        requested_at: { type: string, format: date-time }
+        expires_at: { type: [string, 'null'], format: date-time }
