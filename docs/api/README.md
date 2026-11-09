@@ -24,7 +24,8 @@ in `kairo-docs`.
 - django-allauth in headless mode (`browser` client) mounted at
   `/api/v1/auth/`: signup, login, logout, current session, email verification
   and resend, password recovery and change, reauthentication, Google login
-  (start and callback) and session management. `GET /api/v1/auth/csrf` is a
+  (start, callback and the provider signup that collects the Law 1581
+  consent on a first Google login) and session management. `GET /api/v1/auth/csrf` is a
   Kairo view that sets the CSRF cookie and returns the token.
 - Session cookie `httpOnly`, `Secure`, `SameSite=Lax`; every unsafe request
   sends `X-CSRFToken`. The client never handles a token.

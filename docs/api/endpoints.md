@@ -36,14 +36,20 @@ envelope instead of RFC 9457 (`README.md`, "Authentication").
 | GET | `/auth/browser/v1/auth/session` | session | Current session |
 | DELETE | `/auth/browser/v1/auth/session` | session | Logout |
 | GET, POST | `/auth/browser/v1/auth/email/verify` | none | Inspect and confirm a verification key |
-| POST | `/auth/browser/v1/auth/email/verify/resend` | none | Resend verification (path confirmed against the pinned allauth version) |
+| POST | `/auth/browser/v1/auth/email/verify/resend` | none | Resend verification of the pending flow |
 | POST | `/auth/browser/v1/auth/password/request` | none | Recovery email, same answer for unknown emails |
 | GET, POST | `/auth/browser/v1/auth/password/reset` | none | Inspect key and set the new password |
 | POST | `/auth/browser/v1/account/password/change` | session | Change password |
 | POST | `/auth/browser/v1/auth/reauthenticate` | session | Recent authentication, needed by `DELETE /me` |
 | POST | `/auth/browser/v1/auth/provider/redirect` | none | Start Google login (form post) |
+| POST | `/auth/browser/v1/auth/provider/signup` | none | Complete the first Google login with the consent fields (Law 1581) |
 | GET | `/auth/accounts/google/login/callback/` | none | Google login callback |
 | GET, DELETE | `/auth/browser/v1/auth/sessions` | session | List sessions, end the others (SR-8) |
+
+The pinned allauth (65.21.1) also serves `account/email`, `account/providers`,
+`auth/provider/token`, `auth/code/confirm` and the phone endpoints. The frontend
+does not use them in the MVP; the phone and code ones stay inactive because
+login is by email and password only.
 
 ## Account
 
