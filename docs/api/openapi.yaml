@@ -342,7 +342,7 @@ paths:
       operationId: authResendVerification
       summary: Resend verification email
       description: |-
-        Resends the verification of the pending signup or login flow. Rate limited (`confirm_email`). Path to confirm against the pinned allauth version in step 2.
+        Resends the verification of the pending signup or login flow. Rate limited (`confirm_email`).
 
         Served by django-allauth headless (`browser` client). Request and response bodies follow the allauth headless OpenAPI specification of the pinned version; errors use the allauth envelope, not RFC 9457 (documented exception, `README.md`). Excluded from the schema contract test.
       x-served-by: django-allauth-headless
@@ -460,6 +460,26 @@ paths:
       summary: Start Google login
       description: |-
         HTML form post (`provider=google`, `callback_url`, `process=login`); answers a redirect to Google with `openid email profile`, state and PKCE. Creates the account on first use and links to an existing account only when Google reports the email as verified.
+
+        Served by django-allauth headless (`browser` client). Request and response bodies follow the allauth headless OpenAPI specification of the pinned version; errors use the allauth envelope, not RFC 9457 (documented exception, `README.md`). Excluded from the schema contract test.
+      x-served-by: django-allauth-headless
+      x-contract-test: excluded
+      responses:
+        default:
+          description: allauth headless envelope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AllauthEnvelope'
+      security: []
+  /auth/browser/v1/auth/provider/signup:
+    post:
+      tags:
+      - auth
+      operationId: authProviderSignup
+      summary: Complete a Google signup
+      description: |-
+        First Google login of a new account: `SOCIALACCOUNT_AUTO_SIGNUP` is off, so the flow `provider_signup` is pending until the client posts the same consent fields as the email signup (`display_name`, `locale`, `timezone`, `privacy_policy_version`, `accept_privacy_policy`, `sensitive_data_consent`). Law 1581.
 
         Served by django-allauth headless (`browser` client). Request and response bodies follow the allauth headless OpenAPI specification of the pinned version; errors use the allauth envelope, not RFC 9457 (documented exception, `README.md`). Excluded from the schema contract test.
       x-served-by: django-allauth-headless
@@ -5280,6 +5300,8 @@ components:
       - import_too_many_rows
       - insufficient_coins
       - invalid_cursor
+      - method_not_allowed
+      - not_acceptable
       - not_found
       - payload_too_large
       - period_already_protected
