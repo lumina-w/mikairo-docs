@@ -36,6 +36,9 @@ Edge cases:
 
 - Daily: one `local_date`. A daily habit with `schedule_days` is due only on
   those ISO weekdays; other days are `not_due` and never break a streak.
+- The first period of a habit is the one that contains its creation date
+  (a weekly habit created on a Thursday is evaluated on that whole week; its
+  logs start on the creation date).
 - Weekly: seven days starting on the user's `week_start_day`.
 - Monthly: the calendar month in the user's timezone.
 - A period closes at the user's local midnight after its last day. The
@@ -84,7 +87,7 @@ Edge cases:
   `negative_status` `clean` or `relapse`.
 - A due day is **clean** when it has no `relapse` log. An explicit `clean`
   log is the user confirming the day; a day with no log counts as clean once
-  it closes.
+  it closes. Days before the habit's `start_date` never count.
 - A relapse breaks the streak (R5). A daily negative habit's period is the
   day; a weekly or monthly negative habit's period is met when it has no
   relapse day.

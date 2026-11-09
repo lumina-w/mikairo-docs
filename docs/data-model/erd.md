@@ -185,6 +185,9 @@ A change to the rule fields made mid-period is stored as a future
 | `current_streak` | integer | Cache, in periods (R5) |
 | `best_streak` | integer | Cache |
 | `consecutive_met_periods` | integer | Cache for R8, reset on unarchive |
+| `consolidation_from` | date, nullable | R8 counts periods starting on or after it; null until the first unarchive, then the unarchive date |
+| `start_date` | date | Local date of creation: logs are accepted from it (R1), negative habits count clean days from it |
+| `config_effective_from` | date | `effective_from` of the configuration version copied onto the habit (R6) |
 | `sort_order` | integer | Today ordering |
 | `deleted_at` | datetime, nullable | Soft delete (R7) |
 | `change_seq` | bigint | |
@@ -203,8 +206,12 @@ Validations (enforced in `habits/services/`, mirrored by the client):
   `schedule_days` null (specific weekdays are expressed as a daily habit with
   `schedule_days`).
 
-Why the fields beyond the minimum: `consecutive_met_periods` makes R8 a cache
-read instead of a history scan; `change_seq` is the sync cursor.
+Why the fields beyond the minimum: `consecutive_met_periods` and
+`consolidation_from` make R8 a cache read instead of a history scan;
+`start_date` bounds logs and clean days; `config_effective_from` tells which
+version is applied, so a version whose period started is copied once;
+`change_seq` is the sync cursor. `calendar_series_id` is stored as a plain
+id until the `integrations` module adds the foreign key.
 
 ### HabitConfigVersion
 
@@ -245,6 +252,7 @@ habit.
 | `source` | enum `manual`, `quick` | `quick` = one-tap check-in from Today |
 | `note` | string, max 280, nullable | Personal data |
 | `client_created_at` | datetime | Instant on the device |
+| `updated_at` | datetime | The device's instant of the last change (R13 last-write-wins); REST edits set server time; more than 24 h ahead is replaced by server time |
 | `is_deleted` | boolean | Tombstone |
 | `change_seq` | bigint | |
 
