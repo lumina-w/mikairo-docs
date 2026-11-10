@@ -33,7 +33,11 @@ summarized in `kairo-back/docs/security.md` and `kairo-front/docs/architecture.m
 - **SR-7 Rate limiting.** Per IP and per account on login, registration,
   recovery, verification resend and Google sign-in; per user on sync push and
   pull, manual calendar sync, export and import. Limits are configuration,
-  answered with `429` and `Retry-After`.
+  answered with `429` and `Retry-After`. The client address is the one the
+  proxy sees: behind Cloudflare (`DNS_PROVIDER`), the visitor's address from
+  `CF-Connecting-IP` only on connections from Cloudflare's published ranges;
+  the API counts the last `X-Forwarded-For` hop, the one the proxy appends,
+  never a value the client sent.
 - **SR-8 Session management UI.** The user can list active sessions and sign
   out everywhere; password change and account deletion invalidate every other
   session.

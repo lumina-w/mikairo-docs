@@ -9,6 +9,11 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Added
 
+- 10-11-2026: owner decisions: Cloudflare proxies `APP_DOMAIN` too, with the
+  visitor's address restored only from Cloudflare's ranges (SR-7, threat
+  model); branch protection of the Kairo repositories through `repo-sync.yml`
+  of `lumina-w/agents`, plus the two own jobs of `kairo-back` on `dev`
+  (`deployment/owner-setup.md`).
 - 10-11-2026: `deployment/owner-setup.md`, the ordered checklist of the
   settings only the owner can make (GitHub secrets, branch protection from
   `@lumina-w/dev-standards`, `kairo-back` environments, Cloudflare, VPS,
