@@ -9,6 +9,10 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Added
 
+- 10-11-2026: branch protection of `dev` and default branch `dev` applied to
+  the four repositories through `repo-sync.yml` of `lumina-w/agents`;
+  `stg` and `main` follow after their first promotion
+  (`deployment/owner-setup.md`, step 2).
 - 10-11-2026: checkpoint and roadmap record the `kairo-front` MVP build
   (kairo-front PR 2), the contract gaps it found and the auth path mismatch.
 - 10-11-2026: owner decisions: Cloudflare proxies `APP_DOMAIN` too, with the
