@@ -1,10 +1,10 @@
 name: CI
 
-# Thin caller. Logic in lumina-w/agents (shared-gitleaks.yml).
-# Documentation phase: there is no application code yet, so the only gate is
-# the secret scan. The stack CI job (`ci`, calling the shared-ci-*.yml workflow
-# of this repo's stack, which ends in `ci / gate`) and the security audit job
-# (`audit`) are added here together with the first application code.
+# Thin caller. Logic in lumina-w/agents (shared-ci-astro.yml,
+# shared-security-audit-node.yml, shared-gitleaks.yml).
+# The repository root holds the product guide site (Astro, ADR 0014); `ci` runs
+# its gates (format, lint, typecheck, tests, build) and ends in `ci / gate`.
+# The internal documentation in docs/ has no toolchain yet.
 on:
   pull_request:
     branches: [main, stg, dev]
@@ -18,6 +18,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  ci:
+    uses: lumina-w/agents/.github/workflows/shared-ci-astro.yml@v4
+    with:
+      runner-label: '["self-hosted", "build", "lumina-w"]'
+
+  # pnpm audit (high + critical only), blocking.
+  audit:
+    uses: lumina-w/agents/.github/workflows/shared-security-audit-node.yml@v4
+    with:
+      runner-label: '["self-hosted", "build", "lumina-w"]'
+      package-manager: pnpm
+      node-version-file: .nvmrc
+      blocking: true
+
   gitleaks:
     uses: lumina-w/agents/.github/workflows/shared-gitleaks.yml@v4
     # gitleaks-action lists the PR's commits to scan only the diff, which

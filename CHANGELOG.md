@@ -9,6 +9,15 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Added
 
+- 10-11-2026: product guide site for end users at the root of this
+  repository (owner decision, ADR 0014): Astro static site in Spanish and
+  English (`/es/`, `/en/`, language picker at `/`), 48 pages per language in
+  11 groups covering only the MVP, components recreated from the design
+  system of `docs/design/`, client-side search, sitemap and robots, Vercel
+  headers and CSP, unit tests and Playwright specs with axe. `DOCS_DOMAIN`
+  (`docs.kairo.co`) in `VARIABLES.md`; `ci.yml` gains the `ci` and `audit`
+  jobs; `CLAUDE.md` and `AGENTS.md` allow the guide site as the only code.
+
 - 10-11-2026: archived habits with `keep_logging` on are logged from the
   Archive view (owner decision; R8, `frontend-architecture.md`,
   `design/decisions.md`).

@@ -1,10 +1,13 @@
-# Dependencies (none yet; kept for the future docs site)
+# Dependencies of the guide site
 node_modules/
 
-# Build output
+# Build and test output
 dist/
 .astro/
 .vercel/
+coverage/
+test-results/
+playwright-report/
 
 # Environment
 .env
