@@ -1,6 +1,6 @@
 # Data model
 
-Last updated: 09-11-2026
+Last updated: 10-11-2026
 
 Entity relationship diagram and field reference of Kairo. It is the contract
 the Django models of `kairo-back` implement and the shape the Dexie tables of
@@ -28,8 +28,10 @@ the Django models of `kairo-back` implement and the shape the Dexie tables of
   PostgreSQL sequence, set on every insert, update and soft delete) so
   `GET /sync/pull` can return changes in order (`../architecture/offline-sync.md`).
 - Soft deletes: `deleted_at` on `User`, `Category` and `Habit`; `is_deleted`
-  (tombstone) on `HabitLog` and `FocusSession`. Tombstones are purged after
-  `TOMBSTONE_RETENTION_DAYS` (90).
+  (tombstone) on `HabitLog` and `FocusSession`. Pulled rows that are deleted
+  for real (`Reminder`, a user's `FocusPreset`, a `PeriodResult` whose period
+  is no longer due) leave a `SyncTombstone` row instead. Tombstones are
+  purged after `TOMBSTONE_RETENTION_DAYS` (90).
 
 ## Diagram
 
@@ -49,6 +51,7 @@ erDiagram
     User ||--o{ ImportJob : runs
     User ||--o{ DataExport : requests
     User ||--o{ AuditLog : "is actor of"
+    User ||--o{ SyncTombstone : "deleted for"
     Category |o--o{ Habit : groups
     Habit ||--o{ HabitConfigVersion : "versions of"
     Habit ||--o{ Reminder : has
@@ -142,6 +145,20 @@ Needed by `POST /me/export` and `GET /me/exports/{id}`.
 | `created_at` | datetime | Purged after 24 hours |
 
 Unique on `(user_id, scope, key)`. Needed for the `Idempotency-Key` contract.
+
+### SyncTombstone
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | bigint | Internal, never exposed |
+| `user_id` | | Owner of the deleted row |
+| `entity` | string | Pull entity: `reminder`, `focus_preset`, `period_result` |
+| `object_id` | uuid | Id of the deleted row |
+| `change_seq` | bigint | From the same sequence as the pulled rows |
+| `deleted_at` | datetime | Purged after `TOMBSTONE_RETENTION_DAYS` (90) |
+
+Written when a pulled row is hard deleted, so `GET /sync/pull` can send
+`op = delete` for it. Index on `(user_id, change_seq)`.
 
 ## Habits
 
@@ -460,6 +477,7 @@ Unique on `(user_id, week_start)`.
 | `file_sha256` | string | The file itself is not kept |
 | `total_rows`, `valid_rows` | integer | |
 | `errors` | json array `{row, field, code, message}` | Messages in the user's locale |
+| `preview` | json array `{row, valid, title, kind, category, unit, frequency}` | One item per data row, valid or not |
 | `rows` | json | Normalized valid rows, needed by confirm; deleted at confirm or expiry |
 | `created_ids` | array of uuid | Habits created at confirm |
 | `expires_at` | datetime | `created_at + IMPORT_TTL_HOURS` (24) |
@@ -474,3 +492,4 @@ Unique on `(user_id, week_start)`.
 - `CoinTransaction (user_id, created_at)`, unique `(user_id, idempotency_key)`.
 - `Notification (user_id, read_at, created_at)`.
 - `User (purge_after)` partial where not null.
+- `SyncTombstone (user_id, change_seq)`.

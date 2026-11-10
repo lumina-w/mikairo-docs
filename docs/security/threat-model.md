@@ -1,6 +1,6 @@
 # Threat model
 
-Last updated: 09-11-2026
+Last updated: 10-11-2026
 
 STRIDE analysis of Kairo's MVP architecture (`../architecture/overview.md`).
 Each threat lists the mitigation and whether it is required for the MVP.
@@ -80,7 +80,7 @@ flowchart LR
 | Forged `updated_at` far in the future to win every conflict forever | Tampering | Server caps `updated_at` to `now + 24 h`, flags `clock_skew`, replaces with server time (R13) | Yes |
 | Replay of a captured push | Tampering | Idempotent upsert by the client-generated id plus `Idempotency-Key`; replay has no effect; TLS prevents capture in transit | Yes |
 | Reusing another user's log or session id to overwrite data | Tampering | The id is the primary key and every lookup is scoped to the session user; a foreign id answers `not_found` and never reveals that it exists | Yes |
-| Flooding the sync endpoint (huge batches) | Denial of service | `SYNC_MAX_ENTRIES` per push, payload size limit at the proxy, per-user rate limit (SR-7) | Yes |
+| Flooding the sync endpoint (huge batches) | Denial of service | `SYNC_MAX_OPERATIONS` (500) per push, payload size limit at the proxy, per-user rate limit (SR-7) | Yes |
 | Coin farming through back-dated logs | Tampering | Coins granted only when a period closes, by the server; retroactive edits create compensating transactions; coins per period capped (R18) | Yes |
 | Faking focus time by editing `focused_seconds` | Tampering | `focused_seconds` is capped by `ended_at - started_at`; sessions longer than 24 h are rejected; only calendar-linked habits accept sessions; coins come from closed periods, never from a session directly | Yes |
 | Tombstone replay to resurrect deleted data | Tampering | Deletes compared by `updated_at` like any edit; purged tombstones answer `not_found` and the client drops the entry | Yes |

@@ -1,6 +1,6 @@
 # Offline sync protocol
 
-Last updated: 09-11-2026
+Last updated: 10-11-2026
 
 How the PWA and the API keep the user's data consistent across devices with
 intermittent connectivity. Implements rule R13 of
@@ -42,9 +42,13 @@ intermittent connectivity. Implements rule R13 of
   Response `{ "results": [ { "index", "entity", "id", "status", "code", "errors", "clock_skew", "server_version" } ], "cursor" }`.
 - `GET /api/v1/sync/pull?cursor=<opaque>&limit=<n>`: response
   `{ "changes": [ { "entity", "id", "op": "upsert" | "delete", "change_seq", "data" } ], "next_cursor", "has_more" }`.
-  Without a cursor it returns a full snapshot. Deletions are tombstones kept
-  `TOMBSTONE_RETENTION_DAYS` (90); an older cursor answers
-  `410 sync_cursor_expired` and the client starts over without a cursor.
+  Without a cursor it returns a full snapshot (live rows only). Deletions are
+  tombstones kept `TOMBSTONE_RETENTION_DAYS` (90): soft deletes on the row
+  itself, hard deletes as `SyncTombstone` rows (`../data-model/erd.md`). The
+  cursor is opaque and carries the last `change_seq` and its issue time; a
+  cursor issued more than `TOMBSTONE_RETENTION_DAYS` ago answers
+  `410 sync_cursor_expired` and the client starts over without a cursor. A
+  cursor that cannot be read answers `400 invalid_cursor`.
 
 ## Push algorithm (server)
 
