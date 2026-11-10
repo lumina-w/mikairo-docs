@@ -9,6 +9,8 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Added
 
+- 10-11-2026: subdomains confirmed by the owner (`APP_DOMAIN`,
+  `STAGING_APP_DOMAIN`, `STAGING_SITE_DOMAIN` final); `VPS_REGION` stays open.
 - 10-11-2026: roadmap: the deployment item records what is built in
   `kairo-back` and what it waits for.
 - 10-11-2026: `DNS_PROVIDER` is Cloudflare (owner decision): staging is

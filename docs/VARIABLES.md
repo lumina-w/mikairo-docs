@@ -21,9 +21,9 @@ Last updated: 10-11-2026
 | Variable | Value | Status | Notes |
 |---|---|---|---|
 | `PRODUCT_DOMAIN` | `kairo.co` | Final (09-11-2026) | Registered domain. The landing (Vercel) is served here. Email is sent from this domain (SPF, DKIM, DMARC through Brevo). |
-| `APP_DOMAIN` | `app.kairo.co` | Proposed | PWA and API on the same origin, on the Hostinger VPS. Same pattern as the other Lúmina W products. To be confirmed by the owner. |
-| `STAGING_APP_DOMAIN` | `stg.kairo.co` | Proposed | Staging PWA and API, on the same VPS as production. To be confirmed by the owner. |
-| `STAGING_SITE_DOMAIN` | `www-stg.kairo.co` | Proposed | Staging landing (Vercel preview built from `stg`). To be confirmed by the owner. |
+| `APP_DOMAIN` | `app.kairo.co` | Final (10-11-2026) | PWA and API on the same origin, on the Hostinger VPS. Same pattern as the other Lúmina W products. |
+| `STAGING_APP_DOMAIN` | `stg.kairo.co` | Final (10-11-2026) | Staging PWA and API, on the same VPS as production. |
+| `STAGING_SITE_DOMAIN` | `www-stg.kairo.co` | Final (10-11-2026) | Staging landing (Vercel preview built from `stg`). |
 | `SUPPORT_EMAIL` | `contact@luminaw.co` | Final for now (09-11-2026) | Support, privacy and security mailbox until a product mailbox exists. |
 | `CONTACT_WHATSAPP` | `573108283088` | Final | Lúmina W WhatsApp, digits only with the country code, no `+`. Same number the Lúmina W landing (`luminaw-page`) links to. |
 | `WHATSAPP_DEFAULT_MESSAGE` | es: "Quiero saber más sobre Kairo"; en: "I want to know more about Kairo" | Final | Prefilled text of the landing's WhatsApp link (`https://wa.me/<CONTACT_WHATSAPP>?text=<message>`), built from `PRODUCT_NAME`. |
@@ -78,6 +78,4 @@ No component, template, email or test hardcodes the string "Kairo".
 
 ## Open values
 
-- `VPS_REGION`.
-- Confirmation of the proposed subdomains (`APP_DOMAIN`, `STAGING_APP_DOMAIN`,
-  `STAGING_SITE_DOMAIN`).
+- `VPS_REGION` (not decided yet, 10-11-2026).
