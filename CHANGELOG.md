@@ -9,6 +9,10 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Added
 
+- 10-11-2026: `deployment/owner-setup.md`, the ordered checklist of the
+  settings only the owner can make (GitHub secrets, branch protection from
+  `@lumina-w/dev-standards`, `kairo-back` environments, Cloudflare, VPS,
+  uptime monitor, `VPS_REGION`).
 - 10-11-2026: subdomains confirmed by the owner (`APP_DOMAIN`,
   `STAGING_APP_DOMAIN`, `STAGING_SITE_DOMAIN` final); `VPS_REGION` stays open.
 - 10-11-2026: roadmap: the deployment item records what is built in

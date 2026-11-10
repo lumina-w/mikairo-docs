@@ -157,5 +157,8 @@ Frontend build variables (`VITE_*`) are public and listed in
 
 ## Open items
 
+- The settings outside the repositories (GitHub, Cloudflare, VPS, uptime
+  monitor), in order: `owner-setup.md`.
+
 - Data center region (`VPS_REGION`, privacy document, international
   transfers).
