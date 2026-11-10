@@ -1,6 +1,6 @@
 # Sessions module
 
-Last updated: 09-11-2026
+Last updated: 10-11-2026
 
 The pomodoro-style focus session module (`focus` app). Implements MVP item 11
 and rules R15, R16 and R17 of `../product/business-rules.md`. Endpoints:
@@ -10,12 +10,13 @@ and rules R15, R16 and R17 of `../product/business-rules.md`. Endpoints:
 
 - An active `CalendarConnection` for the user.
 - A habit with `link_type = calendar`, `calendar_link_broken = false`, unit
-  `minutes` or `hours`, active or archived, not deleted.
+  `minutes` or `hours`, not deleted, active or archived with
+  `keep_logging = true` (R8).
 - No other `in_progress` session of the user.
 - Validated twice: the client disables the start action and explains why; the
   server answers `422` (`focus_calendar_not_connected`,
   `focus_habit_not_linked`, `focus_calendar_link_broken`,
-  `focus_unit_not_time`) or `409 focus_session_running`.
+  `focus_unit_not_time`, `habit_logging_off`) or `409 focus_session_running`.
 
 ## Presets
 
@@ -78,7 +79,8 @@ focused minutes give 2.5 h: `met_minimum`, not `met_target`.
 
 - End of work and end of break: local notification with sound and vibration
   (Notifications API and Vibration API when available), scheduled by the
-  client from the computed instants.
+  client from the computed instants, when the user keeps
+  `User.notify_focus_phase_end` on (default; a synced preference, `PATCH /me`).
 - iOS limitations, stated in the app and the landing FAQ: notifications need
   the PWA installed (iOS 16.4+) and background timers are not guaranteed;
   reopening the app catches up from the timestamps, so no focus time is lost.

@@ -92,6 +92,9 @@ Custom user model from the first migration (`accounts.User`, email login).
 | `privacy_policy_version` | string | Version accepted at signup (Law 1581, `../privacy/privacy-requirements.md`) |
 | `privacy_accepted_at` | datetime | |
 | `sensitive_data_consent_at` | datetime, nullable | Explicit authorization for health-related habit data |
+| `onboarding_completed_at` | datetime, nullable | Set by `PATCH /me` with `onboarding_completed: true` (first value kept), cleared with `false`; the migration that adds it sets `date_joined` on existing accounts. Included in the export |
+| `notify_focus_phase_end` | boolean | Default `true`. Synced preference of the local alert at the end of a focus phase; the PWA fires it. Included in the export |
+| `notify_weekly_report` | boolean | Default `true`. Synced preference of the local weekly report alert (09:00 local on the first day of the new week, R11). Included in the export |
 | `last_period_evaluation_at` | datetime, nullable | Bookkeeping of the hourly evaluation job |
 | `deleted_at` | datetime, nullable | Set by `DELETE /me`; the account can no longer sign in |
 | `purge_after` | datetime, nullable | `deleted_at + ACCOUNT_DELETION_GRACE_DAYS`; the purge job deletes everything after it |
@@ -103,7 +106,9 @@ sessions live in the Django and django-allauth tables (`auth`, `account`,
 Why the fields beyond the minimum: `coin_balance` is the cached balance the
 prompt asks for; the three privacy fields record the consent Law 1581
 requires; `last_period_evaluation_at` lets the hourly job catch up after
-downtime; `purge_after` makes the purge job a simple indexed query.
+downtime; `purge_after` makes the purge job a simple indexed query;
+`onboarding_completed_at` and the two `notify_*` preferences follow the account
+across devices (owner decision, 10-11-2026).
 
 ### AuditLog
 
@@ -168,7 +173,7 @@ Written when a pulled row is hard deleted, so `GET /sync/pull` can send
 |---|---|---|
 | `id`, `user_id` | | |
 | `name` | string, max 40 | Unique per user, case-insensitive, among live rows |
-| `color` | enum (palette code) | One of `../api/openapi.yaml` `CategoryColor`; the frontend maps codes to design tokens |
+| `color` | enum (palette code) | One of `../api/openapi.yaml` `CategoryColor`: `blue`, `indigo`, `violet`, `fuchsia`, `rose`, `orange`, `amber`, `lime`, `green`, `teal`, `cyan`, `slate` (the 12 design swatches); the frontend maps each code to the design token of the same name. Stored rows of the earlier palette are migrated `red` to `rose`, `yellow` to `indigo`, `pink` to `fuchsia` |
 | `sort_order` | integer | |
 | `deleted_at` | datetime, nullable | Soft delete, so `GET /sync/pull` can send the tombstone |
 | `change_seq` | bigint | |
@@ -196,9 +201,12 @@ A change to the rule fields made mid-period is stored as a future
 | `schedule_days` | array of integer `1..7`, nullable | Daily habits only; null means every day |
 | `times_per_period` | integer, nullable | Weekly (`1..7`) and monthly (`1..31`) positive habits only |
 | `checkins_per_day` | integer `1..10` | Default 1; only above 1 for unit `check` (R3) |
+| `checkin_labels` | array of string, nullable | Presentation only, not versioned (R6). At most 10 items, each 1 to 24 characters after trimming; item `i` (0-based) names `checkin_index = i + 1`. Missing labels fall back to the number, extra ones are ignored |
+| `quick_adds` | array of decimal(10,2), nullable | Presentation only, not versioned. 1 to 4 unique values > 0 in the habit unit, offered by Today as one-tap logs. Positive habits only |
 | `status` | enum `active`, `archived` | |
 | `archived_at` | datetime, nullable | |
 | `archived_reason` | enum `auto_consolidated`, `manual`, nullable | R8 |
+| `keep_logging` | boolean | Default `true`. Only has an effect while archived (R8): `false` pauses the evaluation and refuses new logs and sessions (`habit_logging_off`) |
 | `current_streak` | integer | Cache, in periods (R5) |
 | `best_streak` | integer | Cache |
 | `consecutive_met_periods` | integer | Cache for R8, reset on unarchive |
@@ -222,6 +230,15 @@ Validations (enforced in `habits/services/`, mirrored by the client):
 - `frequency = daily`: `times_per_period` null. `weekly` and `monthly`:
   `schedule_days` null (specific weekdays are expressed as a daily habit with
   `schedule_days`).
+- `quick_adds` non-null only when `kind = positive` (`validation_error` on
+  `quick_adds`).
+
+Paused evaluation (R8): while an archived habit has `keep_logging = false` its
+periods are not evaluated, and turning it back on (or unarchiving) resumes the
+evaluation from that local day without evaluating the paused days. The
+service keeps the paused date ranges of the habit so a later re-evaluation
+(R4, R5) skips them too; how they are stored is an implementation detail of
+`kairo-back` and is not exposed by the API.
 
 Why the fields beyond the minimum: `consecutive_met_periods` and
 `consolidation_from` make R8 a cache read instead of a history scan;
@@ -442,6 +459,9 @@ reason.
 | `used_for_period_start` | date, nullable | |
 | `used_at` | datetime, nullable | |
 
+At most `STREAK_FREEZE_MAX_AVAILABLE` (3) rows with `status = available` per
+user; a purchase at the limit is refused (`freeze_limit_reached`, R19).
+
 ### Notification
 
 | Field | Type | Notes |
@@ -464,7 +484,9 @@ reason.
 | `generated_at` | datetime | |
 | `read_at` | datetime, nullable | |
 
-Unique on `(user_id, week_start)`.
+Unique on `(user_id, week_start)`. Reports generated before the payload
+gained `best_streak`, `days_due` and `days_met` (10-11-2026) are backfilled, so
+every stored payload matches the schema.
 
 ## Import
 

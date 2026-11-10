@@ -1,6 +1,6 @@
 # Glossary
 
-Last updated: 09-11-2026
+Last updated: 10-11-2026
 
 Canonical names used in every Kairo document and in code. Entity and field
 names match `../data-model/erd.md`. A rename happens everywhere in one change.
@@ -21,7 +21,8 @@ names match `../data-model/erd.md`. A rename happens everywhere in one change.
 | **Frequency** | `daily` (optionally on `schedule_days`), `weekly` or `monthly` (optionally "times per period"). |
 | **Schedule days** | ISO weekdays (`1 = Monday`) on which a daily habit is due. |
 | **Times per period** | For weekly and monthly habits: number of qualifying days needed in the period. |
-| **Check-ins per day** | For unit `check`: number of check-in slots per day (`checkin_index`). |
+| **Check-ins per day** | For unit `check`: number of check-in slots per day (`checkin_index`). Each slot can have a label (`Habit.checkin_labels`). |
+| **Quick add** | One of up to four values of a positive habit that Today offers as one-tap logs (`Habit.quick_adds`). Presentation only. |
 | **Period** | The unit of evaluation implied by the frequency: a day, a week (starting on the user's week start day) or a calendar month, in the user's timezone. |
 | **Check-in** | Logging a value for a habit on a date. Creates a `HabitLog`. |
 | **HabitLog** | One logged value for a habit on a `local_date`, with a source (`manual` or `quick`), a client-generated id and `updated_at`. Entity `HabitLog`. |
@@ -30,10 +31,11 @@ names match `../data-model/erd.md`. A rename happens everywhere in one change.
 | **Streak** | Consecutive due periods met or protected by a streak freeze, counted in the habit's frequency unit. |
 | **Relapse** | A logged day on a negative habit meaning the user did what they want to quit. Breaks the streak. |
 | **Clean day** | A day on which a negative habit had no relapse. |
-| **Streak freeze** | A protector bought with coins and applied by the user to a closed, failed period within 48 hours: the streak continues. Entity `StreakFreeze`. Price: `STREAK_FREEZE_PRICE`. |
+| **Streak freeze** | A protector bought with coins and applied by the user to a closed, failed period within 48 hours: the streak continues. Entity `StreakFreeze`. Price: `STREAK_FREEZE_PRICE`; at most `STREAK_FREEZE_MAX_AVAILABLE` (3) available at a time. |
 | **Coins** | The gamification currency. Earned when a period closes meeting the minimum (`COINS_PER_MINIMUM`) and the target (`COINS_PER_TARGET`), spent on streak freezes. Every movement is a `CoinTransaction`. |
-| **Wallet** | The user's coin balance and available freezes (`GET /wallet`). |
-| **Archive** | Where a habit goes after 30 consecutive met periods (`archived_reason = auto_consolidated`) or by hand (`manual`). It stays loggable but leaves the Today priority list. |
+| **Wallet** | The user's coin balance, available freezes and their maximum (`GET /wallet`). |
+| **Archive** | Where a habit goes after 30 consecutive met periods (`archived_reason = auto_consolidated`) or by hand (`manual`). It never appears in the Today view. With **keep logging** on (default) it stays loggable and evaluated; with it off it is paused (R8). |
+| **Keep logging** | `Habit.keep_logging`, the Archive switch that decides whether an archived habit still accepts logs and sessions and is evaluated (R8). |
 | **Milestone** | An in-app congratulation at 7, 14, 30, 90, 180 and 365 streak days, once per threshold and per streak. Entity `Milestone`. |
 | **Notification** | An in-app message: milestone, habit consolidated, weekly report, calendar sync error, calendar link broken. Entity `Notification`. |
 | **Session** (focus session) | A pomodoro-style block of work on a linked habit, `timer` or `manual`; only focused seconds count. Entity `FocusSession`. |
@@ -47,6 +49,7 @@ names match `../data-model/erd.md`. A rename happens everywhere in one change.
 | **Weekly report** | An in-app summary generated when the user's week closes. Entity `WeeklyReport`. |
 | **Outbox** | The client queue of offline log and session operations, replayed through `/sync/push`. |
 | **Last-write-wins** | The sync conflict rule: the version with the latest `updated_at` is kept. |
-| **Today view** | The main screen: habits due today in priority order, with quick check-in (`GET /today`). |
+| **Today view** | The main screen: active habits due today in priority order, with quick check-in and the days of the current week (`GET /today`). Archived habits never appear. |
+| **Onboarding** | The first-run steps after sign in; finished once per account (`User.onboarding_completed_at`). |
 | **MVP** | The only scope under construction until it is complete. Defined in `mvp-scope.md`. |
 | **Phase 2 / Phase 3+** | Everything else, listed only in `../ROADMAP.md`. |

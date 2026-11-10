@@ -82,8 +82,9 @@ flowchart TD
   delete older than a later edit is a `conflict`.
 - Validation is the same service the REST endpoints use, so the same codes
   come back (`checkin_already_logged`, `habit_tracked_by_sessions`,
-  `focus_seconds_exceed_duration`, the R15 preconditions, `not_found` for a
-  soft-deleted habit).
+  `focus_seconds_exceed_duration`, the R15 preconditions, `habit_logging_off`
+  for a new log or session of an archived habit with `keep_logging = false`
+  (R8), `not_found` for a soft-deleted habit).
 - An item that touches a closed period triggers its re-evaluation (R5): the
   new `PeriodResult`, streak and milestones arrive in the next pull.
 
@@ -113,6 +114,7 @@ flowchart TD
 | Same log edited on two devices | Newest `updated_at` wins; the other is a `conflict` shown in the sync report |
 | Device clock far ahead | Server time used, `clock_skew = true`; the client corrects its copy |
 | Habit soft-deleted, then logs pushed for it | `rejected` with `not_found`; the client drops them and says so |
+| Habit archived with `keep_logging = false`, then new logs or sessions pushed for it | `rejected` with `habit_logging_off` (R8); the client drops them and says so |
 | Session crossing midnight | One session; its seconds are attributed to each local date by overlap (R16) |
 | Account switch on the device | IndexedDB wiped after confirming when unsynced changes exist |
 | Cursor older than tombstone retention | `410 sync_cursor_expired`, full pull without cursor |

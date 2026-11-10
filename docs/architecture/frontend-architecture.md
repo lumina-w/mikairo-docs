@@ -1,6 +1,6 @@
 # Frontend architecture
 
-Last updated: 09-11-2026
+Last updated: 10-11-2026
 
 `kairo-front` is an offline-first PWA built with React, Vite, TypeScript,
 Tailwind, vite-plugin-pwa, Dexie.js (IndexedDB), Recharts and react-i18next.
@@ -16,19 +16,23 @@ identifiers (the app is bilingual, so a Spanish-only URL rule does not apply).
 | Route | View | Guard |
 |---|---|---|
 | `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password` | Auth screens | Public; redirect to `/today` when signed in |
-| `/today` | Today | Signed in |
+| `/welcome/:step` | Onboarding steps | Signed in; a user with `onboarding_completed_at = null` is sent to `/welcome/1` after sign in |
+| `/today` | Today (active habits only, the week strip from `week_days`) | Signed in |
 | `/week` | Week (header, per-day compliance, weekly report) | Signed in |
 | `/calendar` | Monthly calendar of compliance | Signed in |
 | `/sessions` | Sessions (start, running timer, day history) | Signed in; actions require a calendar connection |
 | `/dashboard` | Dashboard with week / month / quarter filter | Signed in |
-| `/archive` | Archived habits | Signed in |
+| `/archive` | Archived habits, with the `keep_logging` switch per habit (R8) | Signed in |
 | `/habits/new`, `/habits/:id` | Habit form | Signed in |
 | `/categories` | Categories | Signed in |
 | `/settings` and sub-routes (`profile`, `calendar`, `presets`, `import`, `privacy`) | Settings | Signed in |
 
 Guards read the session state from the local store first (a cached
 `/api/v1/me` response) so a cold start offline opens the app; only an explicit
-401 from a refresh clears the session.
+401 from a refresh clears the session. Finishing the last onboarding step sends
+`PATCH /me` with `onboarding_completed: true`, which stores
+`onboarding_completed_at` on the account, so the onboarding is not shown again
+on another device.
 
 ## State management
 
@@ -89,6 +93,14 @@ sequenceDiagram
 - Reminders are local notifications scheduled by the client from the habit's
   reminder times in the user's timezone. On iOS they require the installed PWA
   and are best effort (`kairo-front/docs/pwa.md`).
+- Device alerts follow the synced preferences of the account
+  (`User.notify_focus_phase_end`, `User.notify_weekly_report`, read from the
+  cached `/me` and written with `PATCH /me`), not a device-only setting. The
+  weekly report alert fires at 09:00 local time on the first day of the new
+  week (by the user's week start day), when R11 has already generated the
+  report. Every alert is fired locally; there is no server push in the MVP.
+- Signup and provider signup send the `privacy_policy_version` read from
+  `GET /meta/enums`; the PWA has no build variable for it.
 
 ## Service worker and caching
 

@@ -9,6 +9,20 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Added
 
+- 10-11-2026: owner decisions on the contract gaps found by the frontend and
+  on SR-3 versus the design copy, applied to `api/openapi.yaml` and the
+  documents that depend on it: at most `STREAK_FREEZE_MAX_AVAILABLE` (3)
+  available freezes (`freeze_limit_reached`, R19); `User`
+  `onboarding_completed_at`, `notify_focus_phase_end` and
+  `notify_weekly_report` (`UserUpdate.onboarding_completed`); `CategoryColor`
+  follows the 12 design swatches; `Habit` `checkin_labels`, `quick_adds` and
+  `keep_logging` (`habit_logging_off`, R8: an archived habit never appears in
+  Today and can pause its evaluation); weekly report `best_streak`,
+  `days_due` and `days_met` (R11); `Today.week_days`;
+  `CalendarSource.events_this_week`; `Enums.privacy_policy_version` and
+  `PRIVACY_POLICY_VERSION` in `VARIABLES.md`; `design/decisions.md`, where
+  the rules supersede the design handoff (coins and freeze copy, account
+  deletion word, weekly alert time, password copy).
 - 10-11-2026: branch protection of `dev` and default branch `dev` applied to
   the four repositories through `repo-sync.yml` of `lumina-w/agents`;
   `stg` and `main` follow after their first promotion

@@ -1,6 +1,6 @@
 # Privacy requirements
 
-Last updated: 09-11-2026
+Last updated: 10-11-2026
 
 Kairo processes personal data of individuals in Colombia first, so the
 baseline is **Law 1581 of 2012** (Habeas Data) with Decree 1377 of 2013, and
@@ -23,7 +23,7 @@ product-specific legal drafting (decided on 09-11-2026).
 | Data | Source | Purpose | Legal basis (Law 1581) | Legal basis (GDPR) | Retention |
 |---|---|---|---|---|---|
 | Email, password hash, display name | Registration | Account and authentication | Consent at registration (explicit, informed) | Contract (art. 6.1.b) | Until deletion |
-| Timezone, week start, language | Settings | Correct dates and localization | Consent | Contract | Until deletion |
+| Timezone, week start, language, theme, device alert preferences, onboarding completion | Settings | Correct dates and localization | Consent | Contract | Until deletion |
 | Habits (titles, descriptions, values, relapses), categories | User input | Core service | Explicit consent; **sensitive data** when it reveals health (art. 5 and 6: explicit authorization, optional, informed) | Contract; explicit consent for health data (art. 9.2.a) | Until deletion |
 | Focus sessions, timestamps | User action | Core service | Consent | Contract | Until deletion |
 | Calendar connection (account email, encrypted tokens) and cached event titles and times | Google, with the user's authorization | Linking habits to blocks | Consent, plus Google's user data policy | Consent (art. 6.1.a) | Tokens until disconnect; cache until disconnect or deselection |
@@ -54,7 +54,9 @@ Requests through `SUPPORT_EMAIL` (`contact@luminaw.co` for now) are answered wit
 ## Consent flow
 
 1. Registration shows the privacy policy and terms (both languages) with a
-   required checkbox; the policy version is stored with the consent.
+   required checkbox; the policy version is stored with the consent. The
+   version the server accepts is `PRIVACY_POLICY_VERSION`
+   (`../VARIABLES.md`), served to the PWA by `GET /meta/enums`.
 2. A separate, explicit, optional checkbox authorizes processing of **sensitive
    data** (habits that may reveal health). Without it, the app still works
    but shows a notice when a habit is created in categories the user marks as
