@@ -8,7 +8,8 @@ that holds the details; this file adds no rule of its own. Names only: no
 value, hostname, address or account identifier is written here or in any
 other file of the repositories.
 
-Status on 10-11-2026: every step below is pending.
+Status on 10-11-2026: every step below is pending; the decisions it needed
+are taken.
 
 ## 1. GitHub: secrets of the four repositories
 
@@ -30,17 +31,20 @@ up-to-date rule on `dev`, review count, deletion and force push, merge
 methods) are defined once in `rules/flow.json` of `@lumina-w/dev-standards`.
 They are not copied here: that file is the only source.
 
-- `lumina-w/agents` applies that file with its manual `repo-sync.yml`
-  workflow, but only to the repositories listed in its
-  `.github/repo-sync.config.yml`. On 10-11-2026 no Kairo repository is in
-  that list. The two ways out are to add the four Kairo repositories there
-  and run the workflow, or to set the same protection by hand from
-  `flow.json`. Either way, that is a change in `lumina-w/agents` or in the
-  GitHub settings, outside this repository.
-- `kairo-back` runs two jobs of its own that `flow.json` does not list:
-  `Types, Redis tests and coverage` and `Deploy scripts (shellcheck, compose
-  config, backup and restore tests)`. Requiring them on `dev` is the owner's
-  call.
+- Decided on 10-11-2026: `lumina-w/agents` applies that file with its manual
+  `repo-sync.yml` workflow, to the repositories listed in its
+  `.github/repo-sync.config.yml`; the four Kairo repositories are added there
+  in agents PR 36. After that PR merges:
+  1. `BRANCH_PROTECTION_TOKEN` (organization secret of `agents`) must cover
+     the four Kairo repositories: Administration write, Contents read.
+  2. Run `repo-sync.yml` from Actions with `dry_run: true` and
+     `repos: kairo-back`, read the plan, then run it without the dry run, for
+     all four repositories.
+- Decided on 10-11-2026: `kairo-back` also requires on `dev` its two jobs that
+  `flow.json` does not list, `Types, Redis tests and coverage` and `Deploy
+  scripts (shellcheck, compose config, backup and restore tests)`. Add them
+  by hand once in the protection of `dev`; `repo-sync.yml` keeps any required
+  check that `flow.json` does not manage.
 - `kairo-docs`, `kairo-front` and `kairo-page` only run the secret scan in
   `ci.yml` today: the checks of `flow.json` that need a stack CI job do not
   exist there yet, and `repo-sync.yml` skips what it cannot find.
@@ -71,9 +75,9 @@ Zone of `PRODUCT_DOMAIN`, with the subdomains of `../VARIABLES.md`:
   sends HTTP to 8080 and HTTPS to 8443; SSL/TLS Full (strict) for that
   hostname; "Always Use HTTPS" leaves `/.well-known/acme-challenge/` on HTTP
   (`vps-hostinger.md`, "Reverse proxy and TLS").
-- `APP_DOMAIN`: record to the VPS. Whether Cloudflare proxies it is not
-  decided in the documents; if it is proxied, the same SSL/TLS mode and ACME
-  exception apply.
+- `APP_DOMAIN`: record to the VPS, proxied (decided on 10-11-2026, the way
+  the other Lúmina W products work), with the same SSL/TLS mode and ACME
+  exception as staging.
 - `PRODUCT_DOMAIN` and `STAGING_SITE_DOMAIN`: the records Vercel asks for
   when the landing project exists (`kairo-page`).
 - Email records of `PRODUCT_DOMAIN` (SPF, DKIM, DMARC) from Brevo.
@@ -90,6 +94,9 @@ once for `stg` and once for `prod`. On top of it:
 - Firewall (SR-23 in `../security/security-requirements.md`): 80, 443 and SSH
   open; 8080 and 8443 open only to Cloudflare's published proxy ranges.
 - In `deploy/.env.stg`, `PROXY_HTTP_PORT=8080` and `PROXY_HTTPS_PORT=8443`.
+- `deploy/scripts/cloudflare-ips.sh <env>` before the first deploy (part of
+  the first setup in `kairo-back/docs/deployment.md`), so nginx restores the
+  visitor's address from the start.
 - Then set `VPS_DEPLOY_ENABLED` to `true` in each environment.
 
 Check: `deploy/scripts/status-report.sh <env> --print` on the VPS reports OK.
