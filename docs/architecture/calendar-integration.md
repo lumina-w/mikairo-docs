@@ -1,6 +1,6 @@
 # Calendar integration
 
-Last updated: 09-11-2026
+Last updated: 10-11-2026
 
 Read-only Google Calendar integration for the MVP, built on a connector
 interface so Microsoft Calendar and Google Fit can be added in Phase 2 without
@@ -106,6 +106,9 @@ sequenceDiagram
   account; the primary one starts `included`, the others excluded. The user
   toggles `included` (`PATCH /api/v1/integrations/calendar/sources/{id}`).
   Only included sources are synced and cached.
+- Each source reports `events_this_week`: the cached instances of its active
+  series that overlap the user's current week (R12, user timezone), 0 when the
+  source is not included. Settings shows it per included calendar.
 - Excluding a source deletes its cached series and instances and sets
   `calendar_link_broken` on the habits linked to its series (R14), after a
   confirmation in the UI that lists them.

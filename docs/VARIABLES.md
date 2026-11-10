@@ -49,12 +49,21 @@ approval (09-11-2026).
 | `COINS_PER_TARGET` | 5 (extra on top of the minimum) | Final (09-11-2026) |
 | `STREAK_FREEZE_PRICE` | 100 | Final (09-11-2026) |
 | `STREAK_FREEZE_WINDOW_HOURS` | 48 | Final (contract 09-11-2026) |
+| `STREAK_FREEZE_MAX_AVAILABLE` | 3 (freezes with status `available` per user) | Final (10-11-2026) |
 | `AT_RISK_ELAPSED_RATIO` | 0.7 | Default proposed in the documentation |
 
 Removed by the contract of 09-11-2026: `COINS_PER_CLEAN_DAY` (a clean period
 of a negative habit is a met minimum), `COINS_MILESTONE_BONUS` (milestones
 earn no coins) and `MAX_FREEZES_PER_HABIT_WEEK` (freezes are applied by the
 user, one per period).
+
+## Legal and consent
+
+Backend settings read from the environment (`kairo-back/docs/environment.md`).
+
+| Variable | Value | Status | Notes |
+|---|---|---|---|
+| `PRIVACY_POLICY_VERSION` | Backend default `1` | Final (10-11-2026) | Version of the privacy policy the signup and the provider signup must accept (`privacy_policy_version`, Law 1581). Served to the PWA as `privacy_policy_version` in `GET /meta/enums`, so the frontend has no build variable for it. Raised when the policy text changes. |
 
 ## Repositories
 

@@ -7,7 +7,7 @@ requirements, the deployment plan, the roadmap and the decision records. The
 three code repositories (`kairo-back`, `kairo-front`, `kairo-page`) keep only
 repository-specific documentation and link here.
 
-Last updated: 09-11-2026
+Last updated: 10-11-2026
 
 **Status: Documentation phase, no application code yet.** No endpoint, model,
 migration, component or page exists in any Kairo repository. Everything here
@@ -55,7 +55,7 @@ Full description: [`docs/product/overview.md`](docs/product/overview.md) and
 | `docs/ROADMAP.md` | MVP checklist, Phase 2, Phase 3+, backlog of ideas |
 | `docs/checkpoints/` | Dated project state snapshots, one file per date (`DD-MM-YYYY.md`) |
 | `docs/adr/` | Architecture Decision Records, numbered from `0001` |
-| `docs/design/` | Visual design handoff (first delivery, 09-11-2026): tokens, assets and PWA icons, component inventory, screens and routes, motion, breakpoints, `es` and `en` strings, accessibility, HTML design references |
+| `docs/design/` | Visual design handoff (first delivery, 09-11-2026): tokens, assets and PWA icons, component inventory, screens and routes, motion, breakpoints, `es` and `en` strings, accessibility, HTML design references; `decisions.md` records where the owner's rules supersede the handoff |
 
 ## Conventions
 

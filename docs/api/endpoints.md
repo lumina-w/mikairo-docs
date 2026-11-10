@@ -1,6 +1,6 @@
 # Endpoint reference
 
-Last updated: 09-11-2026
+Last updated: 10-11-2026
 
 Readable summary of `openapi.yaml`, the approved contract (schemas, examples,
 errors and permissions per operation live there). All paths are under
@@ -19,7 +19,7 @@ errors and permissions per operation live there). All paths are under
 | Method | Path | Auth | Pagination | Purpose | Main error codes |
 |---|---|---|---|---|---|
 | GET | `/health` | none | none | Liveness, no sensitive data | |
-| GET | `/meta/enums` | none | none | Units, frequencies, colors, milestone thresholds, limits, gamification settings | |
+| GET | `/meta/enums` | none | none | Units, frequencies, colors, milestone thresholds, limits (check-in label length, quick adds), gamification settings (freeze price, window and maximum), privacy policy version for signup | |
 
 ## Auth
 
@@ -56,7 +56,7 @@ login is by email and password only.
 | Method | Path | Pagination | Purpose | Main error codes | Rules |
 |---|---|---|---|---|---|
 | GET | `/me` | none | Current user | | |
-| PATCH | `/me` | none | Name, locale, timezone, week start day, theme, sensitive data consent | `validation_error`, `stale_update` | R1, R12 |
+| PATCH | `/me` | none | Name, locale, timezone, week start day, theme, sensitive data consent, onboarding completion (`onboarding_completed`), device alert preferences (`notify_focus_phase_end`, `notify_weekly_report`) | `validation_error`, `stale_update` | R1, R12 |
 | DELETE | `/me` | none | Delete the account: recent reauthentication plus `confirm_email`; purge after the grace period | `reauthentication_required`, `confirmation_mismatch` | |
 | POST | `/me/export` | none | Request an export (asynchronous, `Idempotency-Key`) | `idempotency_key_required` | |
 | GET | `/me/exports/{id}` | none | `202` status while pending, `200` ZIP when ready, `410` after 72 h | `not_found`, `export_expired` | |
@@ -76,12 +76,12 @@ login is by email and password only.
 | Method | Path | Pagination | Purpose | Main error codes | Rules |
 |---|---|---|---|---|---|
 | GET | `/habits?status=&kind=&category=&link_type=&search=` | page | List | | |
-| POST | `/habits` | | Create, with reminders | `validation_error`, `calendar_connection_required`, `calendar_series_invalid` | R3, R4, R6 |
+| POST | `/habits` | | Create, with reminders, check-in labels and quick adds (positive habits only) | `validation_error`, `calendar_connection_required`, `calendar_series_invalid` | R3, R4, R6 |
 | GET | `/habits/{id}` | | Detail | `not_found` | |
-| PATCH | `/habits/{id}` | | Update; rule fields scheduled from the next period (`scheduled_config`); relink or unlink a calendar series | same as create, `stale_update` | R6, R14 |
+| PATCH | `/habits/{id}` | | Update; rule fields scheduled from the next period (`scheduled_config`); relink or unlink a calendar series; labels, quick adds and `keep_logging` apply at once | same as create, `stale_update` | R6, R8, R14 |
 | DELETE | `/habits/{id}` | | Soft delete | `not_found` | R7 |
-| POST | `/habits/{id}/archive` | | Manual archive | `not_found` | R8 |
-| POST | `/habits/{id}/unarchive` | | Unarchive | `not_found` | R8 |
+| POST | `/habits/{id}/archive` | | Manual archive; the habit leaves Today, `keep_logging` decides whether it is still evaluated | `not_found` | R8 |
+| POST | `/habits/{id}/unarchive` | | Unarchive; a paused habit resumes its evaluation from that day | `not_found` | R8 |
 | GET | `/habits/{id}/stats?period=week\|month\|quarter&anchor=` | none | Stats of a range | `validation_error` | R3 to R5 |
 | GET | `/habits/{id}/history?from=&to=` | page | Closed `PeriodResult`s | | R3, R6 |
 | GET | `/habits/{id}/reminders` | page | List reminders | | |
@@ -94,7 +94,7 @@ login is by email and password only.
 | Method | Path | Pagination | Purpose | Main error codes | Rules |
 |---|---|---|---|---|---|
 | GET | `/logs?from=&to=&habit=` | cursor | List (range required, max 366 days) | `validation_error` | |
-| POST | `/logs` | | Create with the client UUID; replay answers `200` | `checkin_already_logged`, `habit_tracked_by_sessions` | R1, R3, R4, R13, R16 |
+| POST | `/logs` | | Create with the client UUID; replay answers `200` | `checkin_already_logged`, `habit_tracked_by_sessions`, `habit_logging_off` | R1, R3, R4, R8, R13, R16 |
 | PATCH | `/logs/{id}` | | Edit; re-evaluates closed periods | `stale_update` | R3, R5, R13 |
 | DELETE | `/logs/{id}` | | Tombstone | `not_found` | R13 |
 
@@ -104,7 +104,7 @@ One call per screen; all computed in the user's timezone.
 
 | Method | Path | Purpose | Rules |
 |---|---|---|---|
-| GET | `/today?date=` | Habits with today's and the period's progress, today's linked calendar blocks, week header, summary, wallet | R3, R4, R5, R8, R10, R12 |
+| GET | `/today?date=` | Active habits with today's and the period's progress (archived habits never appear), today's linked calendar blocks, week header, the seven days of the week (`week_days`), summary, wallet | R3, R4, R5, R8, R10, R12 |
 | GET | `/week?start=` | Grid of habits by day with counters | R2, R3, R12 |
 | GET | `/calendar/month?year=&month=` | Compliance of each day | R3, R4 |
 | GET | `/calendar/days/{date}` | Day detail: habits, logs, sessions, events | |
@@ -113,7 +113,7 @@ One call per screen; all computed in the user's timezone.
 
 | Method | Path | Purpose | Main error codes | Rules |
 |---|---|---|---|---|
-| POST | `/sync/push` | Batch of up to 500 log and session operations, `Idempotency-Key`; per item `applied`, `duplicate`, `conflict` or `rejected` | `payload_too_large`, `idempotency_key_required` | R13 |
+| POST | `/sync/push` | Batch of up to 500 log and session operations, `Idempotency-Key`; per item `applied`, `duplicate`, `conflict` or `rejected` | `payload_too_large`, `idempotency_key_required`; per item `habit_logging_off` among others | R8, R13 |
 | GET | `/sync/pull?cursor=&limit=` | Changes since the cursor (categories, habits, reminders, logs, sessions, presets, period results, milestones, notifications), tombstones included | `invalid_cursor`, `sync_cursor_expired` | R13 |
 
 Protocol: `../architecture/offline-sync.md`.
@@ -141,7 +141,7 @@ Common filters: `period=week|month|quarter`, `anchor=YYYY-MM-DD`,
 | POST | `/integrations/google-calendar/connect` | | Authorization URL (`calendar.readonly`, state, PKCE) | `calendar_already_connected` | |
 | GET | `/integrations/google-calendar/callback` | | OAuth callback, redirects to the PWA | | |
 | DELETE | `/integrations/google-calendar` | | Disconnect, revoke, delete the cache, break links | `not_found` | R14 |
-| GET | `/integrations/calendar/sources` | page | Calendars of the account | `not_found` | |
+| GET | `/integrations/calendar/sources` | page | Calendars of the account, with linked habits and events this week | `not_found` | |
 | PATCH | `/integrations/calendar/sources/{id}` | | Include or exclude a calendar | `not_found` | R14 |
 | POST | `/integrations/calendar/sync` | | Manual sync, once per minute | `rate_limited` | |
 | GET | `/calendar/series?search=&source=` | page | Series to link habits | | |
@@ -156,7 +156,7 @@ Common filters: `period=week|month|quarter`, `anchor=YYYY-MM-DD`,
 | PATCH | `/focus/presets/{id}` | | Update | `preset_not_editable` | |
 | DELETE | `/focus/presets/{id}` | | Delete | `preset_not_editable` | |
 | GET | `/focus/sessions?from=&to=&habit=&status=` | cursor | List | | |
-| POST | `/focus/sessions` | | Start (timer) or record (manual); suggests the block in progress | `focus_calendar_not_connected`, `focus_habit_not_linked`, `focus_calendar_link_broken`, `focus_unit_not_time`, `focus_session_running`, `focus_seconds_exceed_duration` | R15, R16 |
+| POST | `/focus/sessions` | | Start (timer) or record (manual); suggests the block in progress | `focus_calendar_not_connected`, `focus_habit_not_linked`, `focus_calendar_link_broken`, `focus_unit_not_time`, `focus_session_running`, `focus_seconds_exceed_duration`, `habit_logging_off` | R8, R15, R16 |
 | PATCH | `/focus/sessions/{id}` | | Close, interrupt or edit | `focus_seconds_exceed_duration`, `stale_update` | R16 |
 | DELETE | `/focus/sessions/{id}` | | Tombstone | `not_found` | |
 | GET | `/focus/current-block?habit=` | none | Calendar instance in progress | `focus_habit_not_linked` | |
@@ -165,9 +165,9 @@ Common filters: `period=week|month|quarter`, `anchor=YYYY-MM-DD`,
 
 | Method | Path | Pagination | Purpose | Main error codes | Rules |
 |---|---|---|---|---|---|
-| GET | `/wallet` | none | Balance, available freezes, prices | | R18, R19 |
+| GET | `/wallet` | none | Balance, available freezes and their maximum, prices | | R18, R19 |
 | GET | `/wallet/transactions` | cursor | Coin transactions | | R18 |
-| POST | `/store/streak-freezes/purchase` | | Buy a freeze (`Idempotency-Key`) | `insufficient_coins` | R19 |
+| POST | `/store/streak-freezes/purchase` | | Buy a freeze (`Idempotency-Key`), at most `STREAK_FREEZE_MAX_AVAILABLE` (3) available | `insufficient_coins`, `freeze_limit_reached` | R19 |
 | POST | `/habits/{id}/streak-freeze` | | Protect a closed, failed period within 48 h | `freeze_not_available`, `period_not_closed`, `period_not_failed`, `freeze_window_closed`, `period_already_protected` | R19 |
 
 ## Notifications and milestones
@@ -185,7 +185,7 @@ Common filters: `period=week|month|quarter`, `anchor=YYYY-MM-DD`,
 | Method | Path | Pagination | Purpose | Rules |
 |---|---|---|---|---|
 | GET | `/reports/weekly` | page | List | R11 |
-| GET | `/reports/weekly/{week_start}` | | One report | R11 |
+| GET | `/reports/weekly/{week_start}` | | One report (per habit best streak; days due and met of the daily habits) | R11 |
 | POST | `/reports/weekly/{week_start}/read` | | Mark read | |
 
 ## Import

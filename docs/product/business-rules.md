@@ -1,6 +1,6 @@
 # Business rules
 
-Last updated: 09-11-2026
+Last updated: 10-11-2026
 
 Every rule has an identifier (`R1`, `R2`, ...) that other documents and tests
 reference: a test that covers a rule carries its id in its name
@@ -63,7 +63,9 @@ Edge cases:
   days with value >= `target` >= `times_per_period`.
 - **Unit `check`**: `checkins_per_day` is the number of check-in slots per day
   (`checkin_index` `1..checkins_per_day`); quantitative units accept any number
-  of logs per day, summed.
+  of logs per day, summed. `Habit.checkin_labels` and `Habit.quick_adds` are
+  presentation fields (names of the slots, one-tap values for Today) and never
+  change the evaluation.
 - Day status shown by the views: `met`, `partial` (0 < value < minimum),
   `missed` (value 0 on a closed due day), `pending` (today or later),
   `not_due`, `protected` (R19).
@@ -106,6 +108,9 @@ Edge cases:
   unit (days, weeks or months). `not_due` days are skipped, not counted.
 - The current period never breaks the streak while it is open; views show it
   as in progress and add it to the streak once it is met.
+- Periods of an archived habit with `keep_logging = false` are not evaluated
+  (R8): they are skipped, like `not_due` days, so the streak is paused, not
+  broken.
 - `current_streak` and `best_streak` are caches recomputed when a period
   closes and when a log, a session or a freeze changes a closed period.
 
@@ -131,7 +136,8 @@ Edge cases:
 - Deleting is a soft delete (`deleted_at`): logs, sessions and results stay
   for the export until the account is purged; the habit disappears from every
   view, its streak stops and new logs for it are refused (`not_found`).
-- Archive (R8) is reversible and keeps the habit visible in the Archive view.
+- Archive (R8) is reversible and keeps the habit visible in the Archive view,
+  never in the Today view.
 
 ## Archive and milestones
 
@@ -142,10 +148,24 @@ Edge cases:
   `archived_reason = auto_consolidated`, and creates a milestone check (R9)
   and a `habit_consolidated` notification.
 - Periods protected by a freeze do not break the count and do not add to it.
-- An archived habit still accepts logs and sessions and keeps being evaluated;
-  it leaves the priority section of the Today view.
 - Unarchiving resets `consecutive_met_periods` to 0. Manual archive uses
   `archived_reason = manual`.
+
+Archived habits (automatic or manual), owner decision of 10-11-2026:
+
+- An archived habit never appears in the Today view; it is listed in the
+  Archive view.
+- `Habit.keep_logging` (default `true`, set by the user in the Archive view)
+  decides what else happens:
+  - `true`: the habit accepts logs and sessions, is evaluated, keeps its
+    streak and earns coins as an active habit does.
+  - `false`: the habit is not evaluated (no `PeriodResult`, no coins, the
+    streak is paused, not broken, R5) and new logs and focus sessions for it
+    are refused with `422 habit_logging_off`, also per item in
+    `POST /sync/push`.
+- Turning `keep_logging` back on, or unarchiving, resumes the evaluation from
+  that local day; the paused days are never evaluated.
+- For an active habit the field is stored but has no effect.
 
 ### R9. Milestones at 7, 14, 30, 90, 180 and 365 days
 
@@ -177,11 +197,24 @@ Edge cases:
     their due days), `met_minimum`, `met_target`;
   - negative: clean days of due days;
   - linked habits: planned hours (included calendar instances of the series in
-    the week) versus focus hours, split `timer` and `manual`.
+    the week) versus focus hours, split `timer` and `manual`;
+  - every habit: `best_streak`, the longest streak it reached up to the end of
+    the week (the maximum `streak_after` of its periods with
+    `period_start <= week_end`), in periods of its frequency.
 - Totals: habits due, habits met, habits at target, focus minutes (timer,
-  manual), coins earned in the week, freezes used.
-- Shown in the Week view; a `weekly_report` notification announces it. Never
-  emailed or exported as PDF in the MVP.
+  manual), coins earned in the week, freezes used, `best_streak` (the maximum
+  of the habits' `best_streak`, 0 when there is none), and `days_due` and
+  `days_met`: over the habits with a daily frequency (every day or specific
+  days), the closed daily periods of the week and those that closed
+  `met_minimum` (a clean day for a negative habit). A period protected by a
+  freeze counts as due, not as met (the dashboard rule); habits with
+  `times_per_period` do not count.
+- Reports stored before these fields existed are backfilled, so every report
+  serves them.
+- Shown in the Week view; a `weekly_report` notification announces it. When
+  `User.notify_weekly_report` is on, the PWA also fires a local device alert
+  at 09:00 local time on the first day of the new week (the report exists
+  by then). Never emailed or exported as PDF in the MVP.
 
 Example line rendered by the client: "Water: minimum 1.5 L, average 1.6 L,
 met. Quit smoking: 5 of 7 days."
@@ -191,7 +224,8 @@ met. Quit smoking: 5 of 7 days."
 - The week is the seven days starting on `week_start_day` (`0 = Monday`). The
   week number is the ISO week number of the week's Thursday-equivalent day:
   the fourth day of the user's week. `GET /today` returns `week.number`,
-  `week.start` and `week.end`; the client formats "Week 46 · Nov 9 to 15" (en)
+  `week.start` and `week.end`, plus `week_days` (the seven days of the week
+  with the counts of `GET /calendar/month`); the client formats "Week 46 · Nov 9 to 15" (en)
   and "Semana 46 · 9 al 15 de nov" (es).
 - **Changing `week_start_day`** applies from the current week: closed weekly
   periods keep their boundaries; the open weekly period is cut at the change
@@ -221,6 +255,8 @@ Edge cases:
   `checkin_index`, or a second log of a negative habit on one day): the later
   one is `rejected` with `checkin_already_logged`.
 - **Soft-deleted habit.** Logs pushed for it are `rejected` with `not_found`.
+- **Archived habit with `keep_logging = false`.** New logs and sessions pushed
+  for it are `rejected` with `habit_logging_off` (R8).
 
 ### R14. Calendar series removed
 
@@ -238,9 +274,10 @@ Edge cases:
 
 - A session needs: an active `CalendarConnection`, a habit with
   `link_type = calendar`, `calendar_link_broken = false`, unit `minutes` or
-  `hours`, not deleted. Each failure answers `422` with a stable code:
+  `hours`, not deleted, and not archived with `keep_logging = false` (R8).
+  Each failure answers `422` with a stable code:
   `focus_calendar_not_connected`, `focus_habit_not_linked`,
-  `focus_calendar_link_broken`, `focus_unit_not_time`.
+  `focus_calendar_link_broken`, `focus_unit_not_time`, `habit_logging_off`.
 - At most one `in_progress` session per user (`409 focus_session_running`).
 - Validated on the client too (start disabled with the reason).
 
@@ -291,7 +328,8 @@ focused minutes give 2.5 h: `met_minimum`, not `met_target`.
 - A re-evaluation that turns a paid period into a failed one writes an
   `adjustment` with the negative amount (key `adjust:<habit>:<period_start>:<reason>`);
   the balance never goes below zero (the adjustment is capped).
-- Frozen periods earn nothing.
+- Frozen periods earn nothing; paused periods of an archived habit with
+  `keep_logging = false` are not evaluated and earn nothing (R8).
 - `User.coin_balance` is the cached sum of the transactions.
 
 ### R19. Streak freeze
@@ -299,13 +337,20 @@ focused minutes give 2.5 h: `met_minimum`, not `met_target`.
 - Bought with `STREAK_FREEZE_PRICE` coins (`POST /store/streak-freezes/purchase`,
   `Idempotency-Key` required): one `StreakFreeze` `available` plus a
   `streak_freeze_purchase` transaction. `422 insufficient_coins` otherwise.
+- A user holds at most `STREAK_FREEZE_MAX_AVAILABLE` (3) freezes with status
+  `available` (owner decision, 10-11-2026). A purchase while the user already
+  holds that many is refused with `422 freeze_limit_reached` and charges
+  nothing (no transaction, no freeze). A replay of an earlier successful
+  purchase with the same `Idempotency-Key` still returns the original
+  response.
 - Applied by the user (`POST /habits/{id}/streak-freeze` with
   `period_start`) to a **closed, failed** period of that habit, within
   `STREAK_FREEZE_WINDOW_HOURS` (48) after the period closed. The period gets
   `protected_by_freeze = true`, the freeze becomes `used`, and the streak and
   milestones are recomputed.
 - Errors: `freeze_not_available`, `period_not_closed`, `period_not_failed`,
-  `freeze_window_closed`, `period_already_protected`.
+  `freeze_window_closed`, `period_already_protected`; on purchase,
+  `insufficient_coins` and `freeze_limit_reached`.
 - A protected period keeps the streak alive, earns no coins and does not
   count toward R8.
 
