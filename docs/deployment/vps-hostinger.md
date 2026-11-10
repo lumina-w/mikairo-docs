@@ -1,6 +1,6 @@
 # Deployment: Hostinger VPS
 
-Last updated: 09-11-2026
+Last updated: 10-11-2026
 
 Target production topology for the API, workers and database, following the
 same approach as the other Lúmina W products (one Hostinger VPS, Docker
@@ -89,7 +89,7 @@ in `kairo-back/docs/environment.md`; this is the deployment view.
 | Calendar | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_REDIRECT_URI`, `CALENDAR_TOKEN_ENCRYPTION_KEY`, `CALENDAR_TOKEN_KEY_VERSION`, `CALENDAR_SYNC_INTERVAL_MINUTES` (15), `CALENDAR_SYNC_PAST_DAYS`, `CALENDAR_SYNC_FUTURE_DAYS` |
 | Email | `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS`, `EMAIL_FROM_NAME`, `SUPPORT_EMAIL` |
 | Gamification | `COINS_PER_MINIMUM`, `COINS_PER_TARGET`, `STREAK_FREEZE_PRICE`, `STREAK_FREEZE_WINDOW_HOURS`, `AT_RISK_ELAPSED_RATIO` |
-| Sync and limits | `SYNC_MAX_ENTRIES`, `TOMBSTONE_RETENTION_DAYS` (90), rate limit settings |
+| Sync and limits | `SYNC_MAX_OPERATIONS` (500, fixed by the contract), `TOMBSTONE_RETENTION_DAYS` (90), rate limit settings |
 | Storage | `EXPORT_STORAGE_PATH`, `EXPORT_LINK_TTL_HOURS` (72) |
 | Proxy | `APP_DOMAIN`, `STAGING_APP_DOMAIN`, `ACME_EMAIL` |
 | Backups | `BACKUP_ENCRYPTION_KEY` (or age/GPG recipient), `BACKUP_REMOTE` (off-VPS destination), `BACKUP_RETENTION_DAYS` (30) |

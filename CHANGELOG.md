@@ -9,6 +9,13 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Changed
 
+- 10-11-2026: documentation aligned with the MVP backend merged into
+  `kairo-back`: `SyncTombstone` and `ImportJob.preview` in
+  `data-model/erd.md`, the opaque pull cursor and its expiry in
+  `architecture/offline-sync.md`, the push limit named
+  `SYNC_MAX_OPERATIONS` in `deployment/vps-hostinger.md` and
+  `security/threat-model.md`, roadmap status, checkpoint 10-11-2026.
+
 - 09-11-2026: R6 exception decided by the owner: rule edits on the habit's
   creation day apply at once.
 - 09-11-2026: ERD fields found while building module 3 of `kairo-back`:

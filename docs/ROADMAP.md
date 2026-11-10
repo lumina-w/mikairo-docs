@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 09-11-2026
+Last updated: 10-11-2026
 
 > **No Phase 2 work starts until every MVP item is complete.**
 
@@ -11,8 +11,11 @@ delivery.
 
 ## MVP
 
-Status: documentation phase. No item has started. Each item is checked when
-it meets `quality/definition-of-done.md`.
+Status: build phase. The backend side of product items 1 to 15 is built and
+merged into `kairo-back` `dev` (09-11-2026, every contract operation served);
+the items stay open until the PWA side exists, since `kairo-front` and
+`kairo-page` wait for the visual design. Each item is checked when it meets
+`quality/definition-of-done.md`.
 
 ### Foundations
 
@@ -22,7 +25,7 @@ it meets `quality/definition-of-done.md`.
       (`PROMOTE_TOKEN`, `DEV_STANDARDS_DEPLOY_KEY`, `GITLEAKS_LICENSE`)
 - [x] API contract approved: `api/openapi.yaml`, `api/endpoints.md`,
       `data-model/erd.md` (approved by the owner 09-11-2026)
-- [ ] `kairo-back`: Django project skeleton, apps of
+- [x] `kairo-back`: Django project skeleton, apps of
       `architecture/backend-modules.md`, settings per environment, Docker
       files, CI (ruff, mypy, pytest with Postgres and Redis, pip-audit,
       bandit, schema contract test), `.env.example`, `accounts` with full
