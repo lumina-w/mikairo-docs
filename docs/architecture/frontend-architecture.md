@@ -22,7 +22,7 @@ identifiers (the app is bilingual, so a Spanish-only URL rule does not apply).
 | `/calendar` | Monthly calendar of compliance | Signed in |
 | `/sessions` | Sessions (start, running timer, day history) | Signed in; actions require a calendar connection |
 | `/dashboard` | Dashboard with week / month / quarter filter | Signed in |
-| `/archive` | Archived habits, with the `keep_logging` switch per habit (R8) | Signed in |
+| `/archive` | Archived habits, with the `keep_logging` switch per habit and, while it is on, the same logging controls as Today (R8) | Signed in |
 | `/habits/new`, `/habits/:id` | Habit form | Signed in |
 | `/categories` | Categories | Signed in |
 | `/settings` and sub-routes (`profile`, `calendar`, `presets`, `import`, `privacy`) | Settings | Signed in |

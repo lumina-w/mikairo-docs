@@ -9,6 +9,9 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Added
 
+- 10-11-2026: archived habits with `keep_logging` on are logged from the
+  Archive view (owner decision; R8, `frontend-architecture.md`,
+  `design/decisions.md`).
 - 10-11-2026: owner decisions on the contract gaps found by the frontend and
   on SR-3 versus the design copy, applied to `api/openapi.yaml` and the
   documents that depend on it: at most `STREAK_FREEZE_MAX_AVAILABLE` (3)

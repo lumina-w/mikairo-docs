@@ -158,7 +158,9 @@ Archived habits (automatic or manual), owner decision of 10-11-2026:
 - `Habit.keep_logging` (default `true`, set by the user in the Archive view)
   decides what else happens:
   - `true`: the habit accepts logs and sessions, is evaluated, keeps its
-    streak and earns coins as an active habit does.
+    streak and earns coins as an active habit does. It is logged from the
+    Archive view (owner decision, 10-11-2026), which shows the same logging
+    controls as Today for that habit.
   - `false`: the habit is not evaluated (no `PeriodResult`, no coins, the
     streak is paused, not broken, R5) and new logs and focus sessions for it
     are refused with `422 habit_logging_off`, also per item in
