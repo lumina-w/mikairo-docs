@@ -30,7 +30,10 @@ no trailing period, at most 72 characters, no em dash:
   `tests`, `security`, `deps`, `core`, `seo`, `a11y`, `billing`.
 
 In this repository almost everything is `docs(docs): ...`; repository
-configuration is `chore(config): ...`; CI callers are `ci(ci): ...`.
+configuration is `chore(config): ...`; CI callers are `ci(ci): ...`. The guide
+site at the root (ADR 0014) uses `feat(ui)` or `fix(ui)` for its code,
+`docs(docs)` for its pages, `build(deps)` for dependencies, and the `seo` and
+`a11y` scopes where they fit.
 `.commitlintrc.json` extends `@lumina-w/dev-standards/commitlint`, the same
 single line the TerraCore repositories carry.
 
@@ -60,8 +63,10 @@ single line the TerraCore repositories carry.
 
 A documentation change is done when every item of the review checklist holds,
 every internal link resolves, Mermaid blocks render and `docs/api/openapi.yaml`
-is valid YAML. The product-wide definition of done for the build phase is in
-`docs/quality/definition-of-done.md`.
+is valid YAML. A change to the guide site is done when `pnpm run
+format:check`, `lint`, `typecheck`, `test`, `build` and `test:e2e` pass
+locally (`CLAUDE.md`, "Done criteria"). The product-wide definition of done
+for the build phase is in `docs/quality/definition-of-done.md`.
 
 ## Repository setup
 
@@ -97,6 +102,10 @@ Pending, in GitHub settings (needs admin rights):
 5. Give this repository access to the organization's self-hosted runner group
    (`["self-hosted", "build", "lumina-w"]`).
 
-When the application code arrives:
+Guide site (ADR 0014, 10-11-2026):
 
-6. No toolchain: the stack CI job is not needed until a docs site exists.
+6. `ci.yml` runs the `ci` job (`shared-ci-astro.yml`) and the blocking `audit`
+   job next to `gitleaks`; once they have run on a PR, `ci / gate` joins the
+   required checks of branch protection.
+7. A Vercel project for the root of this repository and the `DOCS_DOMAIN`
+   record (`docs/deployment/owner-setup.md`).

@@ -83,6 +83,10 @@ Zone of `PRODUCT_DOMAIN`, with the subdomains of `../VARIABLES.md`:
   exception as staging.
 - `PRODUCT_DOMAIN` and `STAGING_SITE_DOMAIN`: the records Vercel asks for
   when the landing project exists (`kairo-page`).
+- `DOCS_DOMAIN`: the record Vercel asks for when the guide site project
+  exists (the root of `kairo-docs`, ADR 0014). The Vercel project builds with
+  the Astro preset (`pnpm run build`, output `dist`) from `main`, with
+  `PUBLIC_*` values only where they differ from the defaults of `.env.example`.
 - Email records of `PRODUCT_DOMAIN` (SPF, DKIM, DMARC) from Brevo.
 
 ## 5. VPS (Hostinger)

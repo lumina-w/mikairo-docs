@@ -9,10 +9,15 @@ repository-specific documentation and link here.
 
 Last updated: 10-11-2026
 
-**Status: Documentation phase, no application code yet.** No endpoint, model,
-migration, component or page exists in any Kairo repository. Everything here
-describes what will be built, and the MVP is the only thing in scope until it
-is complete (`docs/ROADMAP.md`).
+**Status: build phase** (latest state in `docs/checkpoints/`). The MVP is the
+only thing in scope until it is complete (`docs/ROADMAP.md`).
+
+This repository has two parts (ADR 0014):
+
+- `docs/`: the internal documentation described below.
+- The root: the product guide for end users, a static Astro site in Spanish
+  and English served at `DOCS_DOMAIN` (`src/`, `public/`, `e2e/`). How to work
+  on it, its commands and its writing rules: `CLAUDE.md`, "Guide site".
 
 Name, domains, contact and other product-wide values are declared in
 [`docs/VARIABLES.md`](docs/VARIABLES.md).
@@ -37,7 +42,7 @@ Full description: [`docs/product/overview.md`](docs/product/overview.md) and
 | [`kairo-back`](https://github.com/lumina-w/kairo-back) | REST API, background jobs, calendar connectors | Django, Django REST Framework, PostgreSQL, Celery, Redis, django-allauth |
 | [`kairo-front`](https://github.com/lumina-w/kairo-front) | Offline-first PWA | React, Vite, TypeScript, Tailwind, vite-plugin-pwa, Dexie.js, Recharts, react-i18next |
 | [`kairo-page`](https://github.com/lumina-w/kairo-page) | Public landing page | Astro (static), Tailwind, pnpm, Vitest, Playwright, Vercel (same stack as `terracore-page`) |
-| `kairo-docs` (this repo) | Canonical documentation | Markdown, Mermaid, OpenAPI 3.1 |
+| `kairo-docs` (this repo) | Canonical documentation and the product guide site | Markdown, Mermaid, OpenAPI 3.1; guide site in Astro (static, MDX), pnpm, Vitest, Playwright, Vercel |
 
 ## Map of this repository
 
@@ -55,6 +60,7 @@ Full description: [`docs/product/overview.md`](docs/product/overview.md) and
 | `docs/ROADMAP.md` | MVP checklist, Phase 2, Phase 3+, backlog of ideas |
 | `docs/checkpoints/` | Dated project state snapshots, one file per date (`DD-MM-YYYY.md`) |
 | `docs/adr/` | Architecture Decision Records, numbered from `0001` |
+| `src/`, `public/`, `e2e/` | Product guide site: content in `src/content/guide/<lang>/`, navigation in `src/utils/constants.ts`, design tokens in `src/styles/`, Playwright specs in `e2e/` |
 | `docs/design/` | Visual design handoff (first delivery, 09-11-2026): tokens, assets and PWA icons, component inventory, screens and routes, motion, breakpoints, `es` and `en` strings, accessibility, HTML design references; `decisions.md` records where the owner's rules supersede the handoff |
 
 ## Conventions

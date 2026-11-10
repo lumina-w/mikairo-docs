@@ -6,9 +6,17 @@ ever differ, `CLAUDE.md` wins and this file is fixed in the same change.
 
 ## Scope of this repository
 
-Canonical documentation of Kairo (Lúmina W). No application
-code, now or later. The code repositories (`kairo-back`, `kairo-front`,
-`kairo-page`) link here for everything product-wide.
+Canonical documentation of Kairo (Lúmina W), in two parts (ADR 0014):
+
+- `docs/`: the internal documentation (Markdown). The code repositories
+  (`kairo-back`, `kairo-front`, `kairo-page`) link here for everything
+  product-wide.
+- The root: the product guide for end users, a static Astro site in Spanish
+  and English served on Vercel at `DOCS_DOMAIN` (`src/`, `public/`, `e2e/` and
+  the site configuration).
+
+No application code of Kairo, now or later: the guide site is the only code,
+and it only renders documentation.
 
 ## Before any change
 
@@ -17,6 +25,10 @@ code, now or later. The code repositories (`kairo-back`, `kairo-front`,
   `docs/checkpoints/`.
 - Read every document the one you change links to. Entity, rule and phase
   names must stay identical in all of them.
+- For the guide site, also read the "Guide site" section of `CLAUDE.md`,
+  `docs/design/` and the translation files of `kairo-front`
+  (`src/shared/i18n/locales` and `src/shared/i18n/extra`), the source of the
+  exact app copy.
 
 ## Rules
 
@@ -25,7 +37,9 @@ code, now or later. The code repositories (`kairo-back`, `kairo-front`,
 2. Everything committed is in English. No em dashes, no emojis.
 3. Security first: every feature names its data sensitivity and its access
    rule; security and privacy documents are checked against the threat model.
-4. No code, no executable configuration, no secrets, no real values. The
+4. No application code of Kairo; only the static guide site. No secrets and
+   no real configuration values: the site may only carry the public product
+   values of `docs/VARIABLES.md` as defaults of `PUBLIC_*` variables. The
    OpenAPI file is a design document.
 5. Nothing copied from TerraCore. Its structure is the reference; its content
    is out of bounds.
@@ -38,6 +52,13 @@ code, now or later. The code repositories (`kairo-back`, `kairo-front`,
    `docs/checkpoints/`; past checkpoints and past ADRs are never edited.
 8. An architecture or stack decision gets a new numbered ADR in `docs/adr/`.
 9. Never push to `dev`, `stg` or `main`, never merge, never force push.
+10. Guide site: only what the MVP does, for end users, with no API details or
+    internal names; app copy quoted exactly from the PWA translations; both
+    languages with the same pages and facts (Spanish of Colombia, "tú",
+    sentence case); the product name only through `APP_NAME` (`<AppName />` in
+    MDX, `{app}` in frontmatter); only the design tokens (`src/styles/`) and
+    components of the design system; screenshots as `<Shot>` markers; pnpm
+    only.
 
 ## When to ask instead of assuming
 
@@ -57,8 +78,11 @@ NEED: <the decision or data required>
 
 ## Done criteria
 
-- English only, consistent names, every internal link resolves, Mermaid
-  renders, `docs/api/openapi.yaml` is valid YAML.
+- English only (the guide content is es and en), consistent names, every
+  internal link resolves, Mermaid renders, `docs/api/openapi.yaml` is valid
+  YAML.
+- A change to the guide site also passes `pnpm run format:check`, `lint`,
+  `typecheck`, `test`, `build` and `test:e2e`.
 - `CHANGELOG.md` has an entry under "Unreleased" when the change is visible to
   readers of the documentation.
 - `.claude/CHECKPOINT.md` reflects the new state (overwrite, never append).

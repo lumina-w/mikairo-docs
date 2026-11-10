@@ -39,6 +39,9 @@ items stay open until the owner confirms them against
 - [ ] `kairo-page`: Astro skeleton with the TerraCore landing stack, localized
       routes, waitlist form and function, WhatsApp contact, CI caller
       (`shared-ci-astro.yml`), Vercel project (waits for the visual design)
+- [ ] Product guide site at the root of `kairo-docs` (ADR 0014): built in
+      Spanish and English on `feat/product-guide-site` (10-11-2026); waits for
+      the Vercel project, the `DOCS_DOMAIN` record and the screenshots
 - [ ] Deployment: VPS Compose project for `stg`, proxy with TLS, backups
       (`deployment/vps-hostinger.md`). The scripts, the backup and restore
       tests and the CD workflows are in `kairo-back` `dev` (10-11-2026); the

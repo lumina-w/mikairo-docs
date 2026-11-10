@@ -23,6 +23,7 @@ Last updated: 10-11-2026
 | `PRODUCT_DOMAIN` | `kairo.co` | Final (09-11-2026) | Registered domain. The landing (Vercel) is served here. Email is sent from this domain (SPF, DKIM, DMARC through Brevo). |
 | `APP_DOMAIN` | `app.kairo.co` | Final (10-11-2026) | PWA and API on the same origin, on the Hostinger VPS. Same pattern as the other Lúmina W products. |
 | `STAGING_APP_DOMAIN` | `stg.kairo.co` | Final (10-11-2026) | Staging PWA and API, on the same VPS as production. |
+| `DOCS_DOMAIN` | `docs.kairo.co` | Final (10-11-2026) | Product guide site for end users (Vercel, static), built from the root of `kairo-docs` (ADR 0014). |
 | `STAGING_SITE_DOMAIN` | `www-stg.kairo.co` | Final (10-11-2026) | Staging landing (Vercel preview built from `stg`). |
 | `SUPPORT_EMAIL` | `contact@luminaw.co` | Final for now (09-11-2026) | Support, privacy and security mailbox until a product mailbox exists. |
 | `CONTACT_WHATSAPP` | `573108283088` | Final | Lúmina W WhatsApp, digits only with the country code, no `+`. Same number the Lúmina W landing (`luminaw-page`) links to. |
@@ -82,8 +83,11 @@ manifests and metadata never drift:
 - Backend: `APP_NAME` setting read from the environment.
 - Frontend: `VITE_APP_NAME` build variable.
 - Landing: one site constant fed by `PUBLIC_APP_NAME`.
+- Guide site (`kairo-docs` root): one constant, `APP_NAME` in
+  `src/utils/constants.ts`, fed by `PUBLIC_APP_NAME`; MDX prose uses
+  `<AppName />` and frontmatter the `{app}` placeholder.
 
-No component, template, email or test hardcodes the string "Kairo".
+No component, template, email, guide page or test hardcodes the string "Kairo".
 
 ## Open values
 
