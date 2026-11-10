@@ -9,6 +9,11 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Changed
 
+- 10-11-2026: `deployment/vps-hostinger.md` uses the variable names of the
+  `kairo-back` deployment (`CALENDAR_TOKEN_KEYS`, `CALENDAR_WINDOW_*`,
+  `API_IMAGE_REPOSITORY`, proxy ports, `BACKUP_AGE_RECIPIENT`, `BACKUP_DIR`,
+  `BACKUP_ALERT_EMAIL`) and points to its scripts and runbook.
+
 - 10-11-2026: documentation aligned with the MVP backend merged into
   `kairo-back`: `SyncTombstone` and `ImportJob.preview` in
   `data-model/erd.md`, the opaque pull cursor and its expiry in

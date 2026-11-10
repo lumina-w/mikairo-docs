@@ -69,8 +69,9 @@ flowchart TB
 - Deployment pulls the image by digest, runs migrations, restarts `api`,
   `worker` and `beat`, reloads the proxy and runs a health check
   (`GET /api/v1/health`), in a script executed by the CD workflow over SSH or
-  by a self-hosted runner, as TerraCore does. The script is written in the
-  build phase in `kairo-back`.
+  by a self-hosted runner. The script and its runbook are in `kairo-back`
+  (`deploy/scripts/deploy.sh`, `docs/deployment.md`); a failed health check
+  starts the previous digest again.
 - Rollback: redeploy the previous digest; migrations are written to be
   backward compatible for one release (expand then contract).
 
@@ -86,22 +87,24 @@ in `kairo-back/docs/environment.md`; this is the deployment view.
 | Database | `DATABASE_URL` (or `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`) |
 | Redis and Celery | `REDIS_URL`, `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` |
 | Auth | `SESSION_COOKIE_AGE`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` (sign-in) |
-| Calendar | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_REDIRECT_URI`, `CALENDAR_TOKEN_ENCRYPTION_KEY`, `CALENDAR_TOKEN_KEY_VERSION`, `CALENDAR_SYNC_INTERVAL_MINUTES` (15), `CALENDAR_SYNC_PAST_DAYS`, `CALENDAR_SYNC_FUTURE_DAYS` |
+| Calendar | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_REDIRECT_URI`, `CALENDAR_TOKEN_KEYS` (MultiFernet keys, newest first), `CALENDAR_WINDOW_PAST_DAYS` (30), `CALENDAR_WINDOW_FUTURE_DAYS` (60); the sync runs every 15 minutes from the beat schedule |
 | Email | `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS`, `EMAIL_FROM_NAME`, `SUPPORT_EMAIL` |
 | Gamification | `COINS_PER_MINIMUM`, `COINS_PER_TARGET`, `STREAK_FREEZE_PRICE`, `STREAK_FREEZE_WINDOW_HOURS`, `AT_RISK_ELAPSED_RATIO` |
 | Sync and limits | `SYNC_MAX_OPERATIONS` (500, fixed by the contract), `TOMBSTONE_RETENTION_DAYS` (90), rate limit settings |
 | Storage | `EXPORT_STORAGE_PATH`, `EXPORT_LINK_TTL_HOURS` (72) |
-| Proxy | `APP_DOMAIN`, `STAGING_APP_DOMAIN`, `ACME_EMAIL` |
-| Backups | `BACKUP_ENCRYPTION_KEY` (or age/GPG recipient), `BACKUP_REMOTE` (off-VPS destination), `BACKUP_RETENTION_DAYS` (30) |
+| Images | `API_IMAGE_REPOSITORY` (registry path without tag; the deploy pins the digest) |
+| Proxy | `APP_DOMAIN` (`STAGING_APP_DOMAIN` in the staging file), `ACME_EMAIL`, `PROXY_HTTP_PORT`, `PROXY_HTTPS_PORT`, `FRONT_DIST_PATH` |
+| Backups | `BACKUP_AGE_RECIPIENT` (age public key; the identity stays off the VPS), `BACKUP_DIR`, `BACKUP_REMOTE` (rclone destination off the VPS, required in production), `BACKUP_RETENTION_DAYS` (30), `BACKUP_ALERT_EMAIL` |
 
 Frontend build variables (`VITE_*`) are public and listed in
 `kairo-front/docs/architecture.md`.
 
 ## Backups
 
-- Daily `pg_dump` (custom format) at a low-traffic hour, compressed and
-  encrypted on the VPS before leaving it, copied to off-VPS storage, retention
-  30 days locally and remotely.
+- Daily `pg_dump` (custom format) at a low-traffic hour (08:30 UTC for
+  production, 09:00 UTC for staging), encrypted with `age` on the VPS before it
+  is written, copied to off-VPS storage with rclone and checked, retention 30
+  days locally and remotely (`kairo-back` `deploy/scripts/backup-db.sh`).
 - Export archives and media (none in the MVP besides exports) are not backed
   up: exports are regenerable and expire in 72 hours.
 - The backup script logs success and failure; a failed backup creates an
@@ -112,9 +115,11 @@ Frontend build variables (`VITE_*`) are public and listed in
 1. Provision the Compose project with the same image digests.
 2. Restore the latest dump into an empty `db` (`pg_restore`), verify row
    counts of `User`, `Habit`, `HabitLog`.
-3. Set `CALENDAR_TOKEN_ENCRYPTION_KEY` to the key version the dump expects;
-   without it, calendar connections become `reauth_required` and users
-   reconnect (data is not lost).
+3. Keep in `CALENDAR_TOKEN_KEYS` the key the dump's tokens were encrypted
+   with; without it, calendar connections become `reauth_required` and users
+   reconnect (data is not lost). `kairo-back` `deploy/scripts/restore-db.sh`
+   checks the archive and the age identity before stopping anything and
+   prints the row counts.
 4. Start `api`, run the health check, then `worker` and `beat`.
 5. Rehearse this procedure quarterly on `stg` and record the date in the
    checkpoint.
