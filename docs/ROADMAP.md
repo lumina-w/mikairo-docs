@@ -37,7 +37,10 @@ the items stay open until the PWA side exists, since `kairo-front` and
       routes, waitlist form and function, WhatsApp contact, CI caller
       (`shared-ci-astro.yml`), Vercel project (waits for the visual design)
 - [ ] Deployment: VPS Compose project for `stg`, proxy with TLS, backups
-      (`deployment/vps-hostinger.md`)
+      (`deployment/vps-hostinger.md`). The scripts, the backup and restore
+      tests and the CD workflows are in `kairo-back` `dev` (10-11-2026); the
+      item waits for the VPS, the Cloudflare rules and the GitHub
+      environments with the deploy secrets
 
 ### Product items (numbering follows `product/mvp-scope.md`)
 
