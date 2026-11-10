@@ -128,7 +128,9 @@ contract in `../api/openapi.yaml`.
   it is still logged and evaluated, with it off its evaluation is paused and
   new logs answer `habit_logging_off`. The milestone button text that keeps
   the habit "en Hoy" is superseded: the button is reworded, or wired to the
-  same switch, so it never promises a place in Today.
+  same switch, so it never promises a place in Today. A habit with the switch
+  on is logged from the Archive view, with the same controls as Today (the
+  design has no logging control there; composed from the existing ones).
 - **Date:** 10-11-2026.
 - **Source:** R7, R8.
 
