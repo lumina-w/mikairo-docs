@@ -75,7 +75,8 @@ summarized in `kairo-back/docs/security.md` and `kairo-front/docs/architecture.m
 
 - **SR-13 Audit events.** `AuditLog` actions: `login`, `failed_login`,
   `logout`, `password_change`, `password_reset`, `calendar_connect`,
-  `calendar_disconnect`, `data_export`, `account_delete`, `import_confirm`.
+  `calendar_disconnect`, `data_export`, `account_delete`, `account_restore`,
+  `import_confirm`.
   Each with actor, action, timestamp, HMAC-hashed IP and user agent. No
   content payloads. Retained 1 year. Admin access is logged by Django's admin
   log.
@@ -92,7 +93,15 @@ summarized in `kairo-back/docs/security.md` and `kairo-front/docs/architecture.m
   deletion (`DELETE /me`) requires a reauthentication in the last 5 minutes
   and typing the account email, ends every session, revokes integration
   tokens at once and purges the data after a 7-day grace period, leaving only
-  anonymized audit events.
+  anonymized audit events. During the grace period a sign-in with valid
+  credentials opens no session and offers to cancel the deletion: the server
+  keeps a pending restore in the session (session key rotated when it is
+  created, bound to the user and to that deletion, single use, valid 10
+  minutes, never sent to the client); `POST /auth/restore` with the CSRF
+  header consumes it, reactivates the account, signs in with a new session
+  key and writes `account_restore`; `DELETE /auth/restore` drops it. The
+  calendar connection is not restored. After `purge_after` no restore is
+  offered.
 - **SR-17 Minimization.** The calendar cache stores only id, series id,
   calendar id, title, start, end, all-day flag, status and provider update
   time. No attendees, description, location or attachments.

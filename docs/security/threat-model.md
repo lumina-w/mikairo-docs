@@ -107,6 +107,8 @@ flowchart LR
 | Leaking in analytics or error tracking | Information disclosure | No third-party analytics in the app; error reports scrub titles, notes and emails (SR-12) | Yes |
 | Export archive downloaded by someone else | Information disclosure | Signed, single-use, expiring download token; download requires the session; archive deleted after expiry | Yes |
 | Residual data after account deletion | Information disclosure | Deletion job removes rows and files, revokes tokens; anonymized audit event only; backups age out per retention | Yes |
+| Restoring someone else's account pending deletion (forged, replayed or fixated restore) | Spoofing, Elevation | A restore is offered only after valid credentials or a verified Google login, inside the grace period; the pending restore lives in the server session, never in a URL or response body, with the session key rotated when it is created; single use, 10 minutes, bound to the user and the deletion it was issued for; CSRF header and `SameSite=Lax` on the restore; rate limited (`account_restore`); `account_restore` audited (SR-5, SR-16) | Yes |
+| Revealing that an account is pending deletion | Information disclosure | Only answered after the credentials are verified; a wrong password answers like any failed login and counts toward the lockout | Yes |
 
 ### Infrastructure and operations
 

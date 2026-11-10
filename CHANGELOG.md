@@ -9,6 +9,22 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Added
 
+- 10-11-2026: cancelling an account deletion by signing in during the grace
+  period (owner decision): the login answers `409 account_pending_deletion`
+  with `purge_after` and the Google callback returns
+  `error=account_pending_deletion`; `GET`, `POST` and `DELETE /auth/restore`
+  read, consume or drop the session-bound pending restore; error codes
+  `account_pending_deletion` and `account_restore_unavailable`,
+  `Problem.purge_after`, schema `AccountRestore`, rate limit scope
+  `account_restore`, audit action `account_restore`. Documented in
+  `privacy-requirements.md`, `mvp-scope.md` item 15, SR-13, SR-16, the threat
+  model, the ERD, `frontend-architecture.md` and `design/decisions.md`
+  (entries 12 to 14).
+- 10-11-2026: the sensitive data consent is withdrawn or given again with a
+  switch in Settings, privacy section (owner decision); the guide pages
+  about privacy, settings and account deletion say so, and the guide explains
+  how to cancel a deletion.
+
 - 10-11-2026: product guide site for end users at the root of this
   repository (owner decision, ADR 0014): Astro static site in Spanish and
   English (`/es/`, `/en/`, language picker at `/`), 48 pages per language in

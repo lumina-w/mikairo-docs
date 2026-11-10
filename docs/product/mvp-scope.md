@@ -248,7 +248,9 @@ Acceptance criteria: rules R18 and R19; every coin movement is a
 
 ## 15. Privacy
 
-- Export and delete the account and its data.
+- Export and delete the account and its data; cancel a pending deletion by
+  signing in during the grace period.
+- Withdraw or give again the sensitive data consent in Settings.
 - Privacy policy aligned with Colombian Law 1581 of 2012 (Habeas Data) and
   prepared for GDPR.
 
@@ -256,7 +258,12 @@ Acceptance criteria: `../privacy/privacy-requirements.md`; export is a
 downloadable archive (JSON plus CSV) produced by a background job; deletion
 requires a recent reauthentication and typing the account email, revokes
 calendar tokens at once and removes the user's data within
-the documented window.
+the documented window; signing in during that window (email and password,
+or Google) offers to cancel the deletion, which restores the account as it
+was except the Google Calendar connection, and declining keeps it scheduled
+and signs the user out (owner decision, 10-11-2026); the sensitive data
+consent is withdrawn or given again with a switch in Settings, with a
+confirmation before withdrawing, and withdrawing deletes no data.
 
 ## Out of the MVP
 

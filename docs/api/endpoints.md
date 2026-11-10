@@ -23,7 +23,7 @@ errors and permissions per operation live there). All paths are under
 
 ## Auth
 
-`/auth/csrf` is a Kairo view. Every other path is served by django-allauth
+`/auth/csrf` and `/auth/restore` are Kairo views (RFC 9457 errors). Every other path is served by django-allauth
 headless (`browser` client, mounted at `/api/v1/auth/`), with allauth's own
 envelope instead of RFC 9457 (`README.md`, "Authentication").
 
@@ -32,7 +32,7 @@ envelope instead of RFC 9457 (`README.md`, "Authentication").
 | GET | `/auth/csrf` | none | CSRF cookie and token |
 | GET | `/auth/browser/v1/config` | none | Enabled login methods |
 | POST | `/auth/browser/v1/auth/signup` | none | Register (no enumeration; records consent) |
-| POST | `/auth/browser/v1/auth/login` | none | Login; verified email required; progressive lockout |
+| POST | `/auth/browser/v1/auth/login` | none | Login; verified email required; progressive lockout; an account pending deletion answers `409 account_pending_deletion` with `purge_after` (RFC 9457) |
 | GET | `/auth/browser/v1/auth/session` | session | Current session |
 | DELETE | `/auth/browser/v1/auth/session` | session | Logout |
 | GET, POST | `/auth/browser/v1/auth/email/verify` | none | Inspect and confirm a verification key |
@@ -43,8 +43,11 @@ envelope instead of RFC 9457 (`README.md`, "Authentication").
 | POST | `/auth/browser/v1/auth/reauthenticate` | session | Recent authentication, needed by `DELETE /me` |
 | POST | `/auth/browser/v1/auth/provider/redirect` | none | Start Google login (form post) |
 | POST | `/auth/browser/v1/auth/provider/signup` | none | Complete the first Google login with the consent fields (Law 1581) |
-| GET | `/auth/accounts/google/login/callback/` | none | Google login callback |
+| GET | `/auth/accounts/google/login/callback/` | none | Google login callback; an account pending deletion returns to the PWA with `error=account_pending_deletion` |
 | GET, DELETE | `/auth/browser/v1/auth/sessions` | session | List sessions, end the others (SR-8) |
+| GET | `/auth/restore` | pending restore in the session | `purge_after` of the account pending deletion that just signed in (`account_restore_unavailable`) |
+| POST | `/auth/restore` | pending restore in the session | Cancel the deletion, reactivate the account and sign in; answers `User` (`account_restore_unavailable`) |
+| DELETE | `/auth/restore` | none | Keep the deletion: drop the pending restore (idempotent `204`) |
 
 The pinned allauth (65.21.1) also serves `account/email`, `account/providers`,
 `auth/provider/token`, `auth/code/confirm` and the phone endpoints. The frontend
@@ -200,6 +203,6 @@ Common filters: `period=week|month|quarter`, `anchor=YYYY-MM-DD`,
 ## Rate limit scopes
 
 `anon`, `user`, `sync`, `calendar_sync`, `calendar_connect`, `export`,
-`import`, `purchase`, `account_delete`, plus the allauth scopes (`login`,
+`import`, `purchase`, `account_delete`, `account_restore`, plus the allauth scopes (`login`,
 `login_failed`, `signup`, `confirm_email`, `reset_password`). Values:
 `README.md`.
