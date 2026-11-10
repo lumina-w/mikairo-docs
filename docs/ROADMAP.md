@@ -13,9 +13,10 @@ delivery.
 
 Status: build phase. The backend side of product items 1 to 15 is built and
 merged into `kairo-back` `dev` (09-11-2026, every contract operation served);
-the items stay open until the PWA side exists, since `kairo-front` and
-`kairo-page` wait for the visual design. Each item is checked when it meets
-`quality/definition-of-done.md`.
+the PWA side of the same items is built in `kairo-front` PR 2
+(`feat/mvp-frontend`, 10-11-2026) on the visual design of `design/`. The
+items stay open until the owner confirms them against
+`quality/definition-of-done.md`; `kairo-page` is not built yet.
 
 ### Foundations
 
@@ -32,7 +33,9 @@ the items stay open until the PWA side exists, since `kairo-front` and
       authentication
 - [ ] `kairo-front`: Vite + React + TypeScript skeleton with pnpm, Tailwind,
       vite-plugin-pwa, Dexie schema, react-i18next, CI caller
-      (`shared-ci-vite-react.yml`) (waits for the visual design)
+      (`shared-ci-vite-react.yml`). Built in kairo-front PR 2 with its own
+      `ci.yml` (lint, types, tests, build, budget, audit, gitleaks, e2e);
+      the shared caller is not used yet
 - [ ] `kairo-page`: Astro skeleton with the TerraCore landing stack, localized
       routes, waitlist form and function, WhatsApp contact, CI caller
       (`shared-ci-astro.yml`), Vercel project (waits for the visual design)

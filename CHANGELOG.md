@@ -9,6 +9,8 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Added
 
+- 10-11-2026: checkpoint and roadmap record the `kairo-front` MVP build
+  (kairo-front PR 2), the contract gaps it found and the auth path mismatch.
 - 10-11-2026: owner decisions: Cloudflare proxies `APP_DOMAIN` too, with the
   visitor's address restored only from Cloudflare's ranges (SR-7, threat
   model); branch protection of the Kairo repositories through `repo-sync.yml`
@@ -67,6 +69,8 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Added
 
+- 09-11-2026: visual design handoff in `docs/design/`, imported unchanged
+  from the design project "Kairo dirección visual primera entrega".
 - 09-11-2026: branches `dev` and `stg`; shared flow callers of `lumina-w/agents`
   (byte-identical), `ci.yml` with gitleaks, Dependabot for GitHub Actions;
   shared git flow text recopied from `@lumina-w/dev-standards` 0.6.2.
