@@ -58,6 +58,13 @@ flowchart TB
   origin has its own Let's Encrypt certificate) and "Always Use HTTPS" leaves
   `/.well-known/acme-challenge/` on HTTP. The firewall opens 8080 and 8443
   only to Cloudflare's published proxy ranges (SR-23).
+- Cloudflare proxies `APP_DOMAIN` too (decided on 10-11-2026, the way the
+  other Lúmina W products work): same SSL/TLS mode, Full (strict), and the
+  same ACME exception. Since every connection then comes from Cloudflare,
+  nginx restores the visitor's address from `CF-Connecting-IP` only for
+  connections from Cloudflare's published ranges, refreshed weekly on the VPS
+  (`kairo-back/docs/deployment.md`, "Behind Cloudflare"); rate limits and
+  audit hashes use that address (SR-7).
 - TLS from Let's Encrypt through ACME with automatic renewal (certbot or an
   ACME companion container), HTTP redirected to HTTPS, HSTS.
 - Security headers from `../security/security-requirements.md` SR-9 set at
@@ -156,6 +163,9 @@ Frontend build variables (`VITE_*`) are public and listed in
 - Staging holds no real user data; test accounts only.
 
 ## Open items
+
+- The settings outside the repositories (GitHub, Cloudflare, VPS, uptime
+  monitor), in order: `owner-setup.md`.
 
 - Data center region (`VPS_REGION`, privacy document, international
   transfers).
