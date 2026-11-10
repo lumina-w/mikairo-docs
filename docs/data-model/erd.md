@@ -96,8 +96,8 @@ Custom user model from the first migration (`accounts.User`, email login).
 | `notify_focus_phase_end` | boolean | Default `true`. Synced preference of the local alert at the end of a focus phase; the PWA fires it. Included in the export |
 | `notify_weekly_report` | boolean | Default `true`. Synced preference of the local weekly report alert (09:00 local on the first day of the new week, R11). Included in the export |
 | `last_period_evaluation_at` | datetime, nullable | Bookkeeping of the hourly evaluation job |
-| `deleted_at` | datetime, nullable | Set by `DELETE /me`; the account can no longer sign in |
-| `purge_after` | datetime, nullable | `deleted_at + ACCOUNT_DELETION_GRACE_DAYS`; the purge job deletes everything after it |
+| `deleted_at` | datetime, nullable | Set by `DELETE /me` (with `is_active = false`); until `purge_after` a sign-in with valid credentials offers to cancel the deletion (`/auth/restore`), which clears it |
+| `purge_after` | datetime, nullable | `deleted_at + ACCOUNT_DELETION_GRACE_DAYS`; the purge job deletes everything after it; cleared when the deletion is cancelled |
 
 Password hashes (Argon2id), email addresses, Google social accounts and user
 sessions live in the Django and django-allauth tables (`auth`, `account`,
@@ -117,7 +117,7 @@ across devices (owner decision, 10-11-2026).
 | `id` | uuid | |
 | `user_id` | FK User, nullable | Null after the account is purged |
 | `user_ref` | string | HMAC of the user id, kept after the purge so a deleted account's events stay linkable without personal data |
-| `action` | enum | `login`, `failed_login`, `logout`, `password_change`, `password_reset`, `calendar_connect`, `calendar_disconnect`, `data_export`, `account_delete`, `import_confirm` |
+| `action` | enum | `login`, `failed_login`, `logout`, `password_change`, `password_reset`, `calendar_connect`, `calendar_disconnect`, `data_export`, `account_delete`, `account_restore`, `import_confirm` |
 | `ip_hash` | string | HMAC-SHA256 of the client IP with `AUDIT_HASH_KEY` |
 | `user_agent_hash` | string | Same, for the user agent |
 | `created_at` | datetime | Retained 1 year (SR-13) |

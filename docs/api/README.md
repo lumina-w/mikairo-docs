@@ -1,6 +1,6 @@
 # API conventions
 
-Last updated: 09-11-2026
+Last updated: 10-11-2026
 
 Conventions of the Kairo REST API. The API is **contract-first**:
 `openapi.yaml` (OpenAPI 3.1) is the approved contract and the single source of
@@ -35,6 +35,17 @@ in `kairo-docs`.
   `x-served-by: django-allauth-headless` in `openapi.yaml`, follow the allauth
   headless specification of the version pinned in `kairo-back`, and are
   excluded from the schema contract test (allauth views are not DRF views).
+  One answer of the login endpoint is RFC 9457: `409 account_pending_deletion`.
+- **Cancelling an account deletion** (owner decision, 10-11-2026): a sign-in
+  with valid credentials (email and password, or Google) on an account inside
+  its deletion grace period opens no session. The password login answers
+  `409 account_pending_deletion` with `purge_after`; the Google callback
+  returns to the PWA with `error=account_pending_deletion`. The server keeps a
+  pending restore in the session (session key rotated, bound to the user and
+  to that deletion, single use, 10 minutes). `GET /auth/restore` reads its
+  `purge_after`, `POST /auth/restore` cancels the deletion and signs the user
+  in, `DELETE /auth/restore` keeps the deletion. No restore token ever reaches
+  the client.
 - Kairo endpoints answer `401 authentication_required` without a session and
   `401 reauthentication_required` when an action needs a recent
   reauthentication (`DELETE /me`).
@@ -125,7 +136,7 @@ documented per endpoint; there is no free `ordering` parameter.
 - Scopes (defaults, configuration not code, `API_RATE_LIMITS`): `anon`
   60/min per IP, `user` 600/min, `sync` 60/min, `calendar_sync` 1/min,
   `calendar_connect` 10/hour, `export` 2/day, `import` 10/hour, `purchase`
-  20/hour, `account_delete` 3/hour. Allauth (`ACCOUNT_RATE_LIMITS`): `login`
+  20/hour, `account_delete` 3/hour, `account_restore` 20/hour per IP. Allauth (`ACCOUNT_RATE_LIMITS`): `login`
   30/min per IP, `login_failed` 10/min per IP and 5 per 5 min per account
   with progressive lockout, `signup` 20/hour per IP, `confirm_email` 1 per 3
   min per address, `reset_password` 20/min per IP and 1 per 20 s per address.

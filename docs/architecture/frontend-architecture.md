@@ -101,6 +101,23 @@ sequenceDiagram
   report. Every alert is fired locally; there is no server push in the MVP.
 - Signup and provider signup send the `privacy_policy_version` read from
   `GET /meta/enums`; the PWA has no build variable for it.
+- **Account pending deletion** (owner decision, 10-11-2026). When the login
+  answers `409 account_pending_deletion`, or the Google callback returns with
+  `error=account_pending_deletion` (the PWA then reads `purge_after` with
+  `GET /auth/restore`), the auth screen opens a dialog composed from the
+  existing `ConfirmDialog`: "Tu cuenta se eliminará el" and the date in the
+  device's timezone, what cancelling restores and that Google Calendar has
+  to be connected again, with **Cancelar la eliminación**
+  (`POST /auth/restore`, then the same session refresh as a sign-in and
+  `/today`) and **Salir** (`DELETE /auth/restore`, the user stays on the
+  sign-in screen). `410 account_restore_unavailable` shows that the time to
+  cancel has passed and asks to sign in again. It needs a connection; the
+  PWA never holds a restore token.
+- **Sensitive data consent** in `/settings/privacy`: a `Switch` row bound to
+  `User.sensitive_data_consent` with a short explanation (withdrawing deletes
+  no data; to delete it, delete the account). Turning it off opens a
+  `ConfirmDialog` first; turning it on saves at once. Both send
+  `PATCH /me` and need a connection, like the rest of the privacy screen.
 
 ## Service worker and caching
 

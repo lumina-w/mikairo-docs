@@ -44,7 +44,7 @@ may use privacy-respecting analytics only with a consent banner
 | Access and know | art. 8.a | art. 15 | Every data item is visible in the app; the export covers everything |
 | Rectification | art. 8.a | art. 16 | Everything is editable in the app |
 | Portability | implicit through access | art. 20 | Export in JSON and CSV, machine-readable |
-| Deletion / revoke authorization | art. 8.e, art. 9 | art. 17 | Self-service deletion (`DELETE /me`: recent reauthentication plus typing the account email), a 7-day grace period before the purge, an informational email; revoking calendar consent is one tap |
+| Deletion / revoke authorization | art. 8.e, art. 9 | art. 17 | Self-service deletion (`DELETE /me`: recent reauthentication plus typing the account email), a 7-day grace period before the purge in which signing in offers to cancel it, an informational email; withdrawing the sensitive data consent is a switch in Settings; revoking calendar consent is one tap |
 | Proof of authorization | art. 8.b | art. 7.1 | Consent events stored (timestamp, policy version, checkbox text) |
 | Complaint | art. 8.d, SIC | supervisory authority | The policy names the channel (`SUPPORT_EMAIL`) and the Colombian Superintendencia de Industria y Comercio |
 
@@ -66,6 +66,36 @@ Requests through `SUPPORT_EMAIL` (`contact@luminaw.co` for now) are answered wit
    nothing is written.
 4. Any change of policy requires renewed acceptance on next login, with the
    diff summarized.
+5. The sensitive data consent can be withdrawn and given again at any time in
+   Settings, privacy section (`/settings/privacy`): a switch bound to
+   `User.sensitive_data_consent` (`PATCH /me`). Withdrawing asks for
+   confirmation first, clears `sensitive_data_consent_at` and deletes no data
+   (the screen says so and points to the account deletion for that); giving
+   it again stores a new consent time. It needs a connection.
+
+## Account deletion and its cancellation
+
+Owner decision of 10-11-2026.
+
+- `DELETE /me` deactivates the account at once (every session ends, the
+  calendar tokens are revoked) and schedules the purge after
+  `ACCOUNT_DELETION_GRACE_DAYS` (7). The informational email gives the date
+  and says that signing in before it cancels the deletion.
+- Signing in during the grace period, with email and password or with
+  Google, opens no session: the PWA shows the purge date ("Tu cuenta se
+  eliminará el" and the date; en "Your account will be deleted on") with
+  **Cancelar la eliminación** and **Salir** (en **Cancel the deletion** and
+  **Exit**).
+- Cancelling restores the account as it was (active, `deleted_at` and
+  `purge_after` cleared, every habit, log, coin and preference intact) and
+  signs the user in. The one exception is Google Calendar: its tokens were
+  revoked at deletion, so it has to be connected again, and calendar-linked
+  habits show the broken link state until then (R14).
+- **Salir** keeps the deletion scheduled and leaves the user signed out.
+- After `purge_after` the account no longer exists: no restore is offered and
+  the purge job deletes it.
+- Security of the restore step: `../security/security-requirements.md`
+  (SR-16) and `../security/threat-model.md`.
 
 ## Security measures (summary)
 

@@ -143,3 +143,41 @@ contract in `../api/openapi.yaml`.
   composition rules; the signup and reset screens show only the length rule.
 - **Date:** 10-11-2026.
 - **Source:** SR-3 in `../security/security-requirements.md`.
+
+## 12. Calendar disconnect help
+
+- **Design:** `i18n/es/settings.json`, `calendar.disconnectHelp` "Si lo
+  desconectas, tus hábitos vinculados pasan a libres y Sesiones queda
+  bloqueado hasta reconectar." (en: "linked habits become free habits").
+- **Decision:** superseded. Disconnecting breaks the link of the linked
+  habits: they keep their link type and history and show the broken link
+  state until the user relinks them or makes them free. The PWA overrides the
+  string (es: "Si lo desconectas, tus hábitos vinculados pierden su bloque,
+  conservan su historial y Sesiones queda bloqueado hasta reconectar.").
+- **Date:** 10-11-2026.
+- **Source:** R14.
+
+## 13. Sensitive data consent in Settings
+
+- **Design:** none. `/settings/privacy` (15g) has export, policy and the
+  account deletion; the signup help says the consent can be withdrawn in
+  Settings.
+- **Decision:** the privacy screen gains a switch row for the sensitive data
+  consent (`User.sensitive_data_consent`), composed from the existing
+  `ListRow` and `Switch`, with a short explanation that withdrawing deletes
+  no data. Withdrawing opens a `ConfirmDialog` first; giving it again saves
+  at once. No new tokens or components.
+- **Date:** 10-11-2026.
+- **Source:** `../privacy/privacy-requirements.md` (consent flow, item 5),
+  `../api/openapi.yaml` (`UserUpdate`).
+
+## 14. Cancelling an account deletion at sign-in
+
+- **Design:** none; the handoff only has the two deletion steps.
+- **Decision:** a sign-in on an account pending deletion opens a dialog on
+  the auth screen, composed from `ConfirmDialog`: "Tu cuenta se eliminará el"
+  and the date, with **Cancelar la eliminación** and **Salir**. It reuses the
+  auth template, buttons and dialog of the handoff.
+- **Date:** 10-11-2026.
+- **Source:** `../privacy/privacy-requirements.md` ("Account deletion and its
+  cancellation"), `../api/openapi.yaml` (`/auth/restore`).
