@@ -9,6 +9,8 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Added
 
+- 10-11-2026: roadmap: the deployment item records what is built in
+  `kairo-back` and what it waits for.
 - 10-11-2026: `DNS_PROVIDER` is Cloudflare (owner decision): staging is
   proxied with Origin Rules to 8080 and 8443, SSL/TLS Full (strict), firewall
   limited to Cloudflare's proxy ranges.
