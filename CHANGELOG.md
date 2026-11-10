@@ -9,6 +9,10 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Added
 
+- 10-11-2026: `DNS_PROVIDER` is Cloudflare (owner decision): staging is
+  proxied with Origin Rules to 8080 and 8443, SSL/TLS Full (strict), firewall
+  limited to Cloudflare's proxy ranges.
+
 - 10-11-2026: ADR 0013, writers of pulled rows serialized by an advisory
   lock and pulls bounded by the committed watermark (owner decision).
 
