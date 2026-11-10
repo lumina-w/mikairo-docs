@@ -119,7 +119,7 @@ summarized in `kairo-back/docs/security.md` and `kairo-front/docs/architecture.m
 
 - **SR-23 Network.** Only 80, 443 and SSH (key-only, non-default port
   optional) open on the VPS to everyone; the staging proxy ports (8080 and
-  8443) open only to the DNS provider's proxy ranges; PostgreSQL and Redis
+  8443) open only to Cloudflare's published proxy ranges (`DNS_PROVIDER`); PostgreSQL and Redis
   bound to the Compose network; admin paths restricted to the VPS network.
 - **SR-24 Containers.** Non-root users, read-only root filesystem where
   possible, no Docker socket mounted into application containers, images
