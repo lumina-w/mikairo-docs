@@ -7,7 +7,16 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ## [Unreleased]
 
+### Added
+
+- 10-11-2026: ADR 0013, writers of pulled rows serialized by an advisory
+  lock and pulls bounded by the committed watermark (owner decision).
+
 ### Changed
+
+- 10-11-2026: staging on the shared VPS publishes its own ports (8080, 8443)
+  behind the DNS provider's proxy (owner decision); SR-23, the deployment
+  plan, the sync protocol and the threat model updated to match.
 
 - 10-11-2026: `deployment/vps-hostinger.md` uses the variable names of the
   `kairo-back` deployment (`CALENDAR_TOKEN_KEYS`, `CALENDAR_WINDOW_*`,

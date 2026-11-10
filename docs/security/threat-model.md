@@ -80,6 +80,7 @@ flowchart LR
 | Forged `updated_at` far in the future to win every conflict forever | Tampering | Server caps `updated_at` to `now + 24 h`, flags `clock_skew`, replaces with server time (R13) | Yes |
 | Replay of a captured push | Tampering | Idempotent upsert by the client-generated id plus `Idempotency-Key`; replay has no effect; TLS prevents capture in transit | Yes |
 | Reusing another user's log or session id to overwrite data | Tampering | The id is the primary key and every lookup is scoped to the session user; a foreign id answers `not_found` and never reveals that it exists | Yes |
+| A change committed late (slow transaction) skipped by an incremental pull | Integrity (silent data loss on a device) | Writers of pulled rows serialized by an advisory lock; pulls stop at the committed watermark (ADR 0013) | Yes |
 | Flooding the sync endpoint (huge batches) | Denial of service | `SYNC_MAX_OPERATIONS` (500) per push, payload size limit at the proxy, per-user rate limit (SR-7) | Yes |
 | Coin farming through back-dated logs | Tampering | Coins granted only when a period closes, by the server; retroactive edits create compensating transactions; coins per period capped (R18) | Yes |
 | Faking focus time by editing `focused_seconds` | Tampering | `focused_seconds` is capped by `ended_at - started_at`; sessions longer than 24 h are rejected; only calendar-linked habits accept sessions; coins come from closed periods, never from a session directly | Yes |

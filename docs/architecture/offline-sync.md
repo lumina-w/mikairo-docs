@@ -20,7 +20,10 @@ intermittent connectivity. Implements rule R13 of
 4. **Ordered replay.** The outbox is replayed in insertion order.
 5. **Cursor-based pull.** The client asks for every change since its cursor;
    rows come ordered by `change_seq`, a monotonic sequence the server sets on
-   every insert, update and soft delete.
+   every insert, update and soft delete. Writers of pulled rows are
+   serialized so sequence values commit in order, and a pull never returns
+   or passes a value above the committed watermark
+   (`../adr/0013-serialized-change-seq-for-sync-pull.md`).
 
 ## What syncs how
 
@@ -46,7 +49,9 @@ intermittent connectivity. Implements rule R13 of
   tombstones kept `TOMBSTONE_RETENTION_DAYS` (90): soft deletes on the row
   itself, hard deletes as `SyncTombstone` rows (`../data-model/erd.md`). The
   cursor is opaque and carries the last `change_seq` and its issue time; a
-  cursor issued more than `TOMBSTONE_RETENTION_DAYS` ago answers
+  cursor stops at the committed watermark (ADR 0013), so a slow transaction
+  that commits later is never skipped. A cursor issued more than
+  `TOMBSTONE_RETENTION_DAYS` ago answers
   `410 sync_cursor_expired` and the client starts over without a cursor. A
   cursor that cannot be read answers `400 invalid_cursor`.
 

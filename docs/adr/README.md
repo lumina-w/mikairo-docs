@@ -18,3 +18,4 @@ decision, consequences, alternatives considered. Dates are `DD-MM-YYYY`.
 | [0010](0010-session-auth-httponly-cookies.md) | Session authentication with httpOnly cookies and CSRF (django-allauth) | Accepted |
 | [0011](0011-four-repositories-shared-standards.md) | Four repositories mirroring the TerraCore layout and the Lúmina W shared standards | Accepted |
 | [0012](0012-contract-first-backend-baseline.md) | Contract-first API and backend baseline | Accepted |
+| [0013](0013-serialized-change-seq-for-sync-pull.md) | Serialized `change_seq` allocation for the sync pull | Accepted |
