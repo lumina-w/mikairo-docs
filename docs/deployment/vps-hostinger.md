@@ -49,9 +49,12 @@ flowchart TB
 
 - Nginx (decided on 09-11-2026, `../adr/0007-vps-hostinger-docker-compose.md`).
   Each Compose project has its own Nginx container; the production one
-  publishes 80 and 443, the staging one is reached through a separate
-  hostname (`STAGING_APP_DOMAIN`) routed to its own port or through a shared
-  edge Nginx, decided when the VPS is provisioned.
+  publishes 80 and 443. The staging one publishes its own ports, 8080 and
+  8443 (`PROXY_HTTP_PORT`, `PROXY_HTTPS_PORT` in the staging env file;
+  decided on 10-11-2026): the DNS provider proxies `STAGING_APP_DOMAIN` and
+  an origin rule sends its HTTP and HTTPS traffic to those ports, so the
+  ACME HTTP-01 challenge still reaches the staging proxy. The firewall opens
+  8080 and 8443 only to the provider's proxy ranges (SR-23).
 - TLS from Let's Encrypt through ACME with automatic renewal (certbot or an
   ACME companion container), HTTP redirected to HTTPS, HSTS.
 - Security headers from `../security/security-requirements.md` SR-9 set at
@@ -153,5 +156,5 @@ Frontend build variables (`VITE_*`) are public and listed in
 
 - Data center region (`VPS_REGION`, privacy document, international
   transfers).
-- How staging is exposed on the shared VPS (own port behind the DNS provider
-  or a shared edge Nginx).
+- Which DNS provider proxies `STAGING_APP_DOMAIN` (it must support proxying
+  with an origin port rule).
