@@ -76,7 +76,7 @@ the items stay open until the PWA side exists, since `kairo-front` and
       tests
 - [ ] Threat model mitigations marked MVP verified
 - [ ] Manual release checks executed on staging
-- [ ] `docs/VARIABLES.md` resolved: subdomains confirmed, VPS region
+- [ ] `docs/VARIABLES.md` resolved: subdomains confirmed (10-11-2026), VPS region
 - [ ] Production deployment and first release tag
 
 ## Phase 2
