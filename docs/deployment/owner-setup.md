@@ -8,8 +8,8 @@ that holds the details; this file adds no rule of its own. Names only: no
 value, hostname, address or account identifier is written here or in any
 other file of the repositories.
 
-Status on 10-11-2026: every step below is pending; the decisions it needed
-are taken.
+Status on 10-11-2026: step 2 is done (`dev` only, see there); every other
+step is pending, and the decisions they needed are taken.
 
 ## 1. GitHub: secrets of the four repositories
 
@@ -22,7 +22,8 @@ In `kairo-docs`, `kairo-back`, `kairo-front` and `kairo-page`
 | `GITLEAKS_LICENSE` | `ci.yml`, `gitleaks` job. Also in the Dependabot secret store, or Dependabot PRs fail the scan |
 | `DEV_STANDARDS_DEPLOY_KEY` | `commit-lint.yml` and `pr-title.yml` (reads `@lumina-w/dev-standards`) |
 
-Check: the default branch of each repository is `dev`.
+The default branch of each repository is `dev`: set by `repo-sync.yml`
+(step 2) on 10-11-2026, since the four repositories had `main`.
 
 ## 2. GitHub: branch protection
 
@@ -31,29 +32,31 @@ up-to-date rule on `dev`, review count, deletion and force push, merge
 methods) are defined once in `rules/flow.json` of `@lumina-w/dev-standards`.
 They are not copied here: that file is the only source.
 
-- Decided on 10-11-2026: `lumina-w/agents` applies that file with its manual
-  `repo-sync.yml` workflow, to the repositories listed in its
-  `.github/repo-sync.config.yml`; the four Kairo repositories are added there
-  in agents PR 36. After that PR merges:
-  1. `BRANCH_PROTECTION_TOKEN` (organization secret of `agents`) must cover
-     the four Kairo repositories: Administration write, Contents read.
-  2. Run `repo-sync.yml` from Actions with `dry_run: true` and
-     `repos: kairo-back`, read the plan, then run it without the dry run, for
-     all four repositories.
-- Decided on 10-11-2026: `kairo-back` also requires on `dev` its two jobs that
-  `flow.json` does not list, `Types, Redis tests and coverage` and `Deploy
-  scripts (shellcheck, compose config, backup and restore tests)`. Add them
-  by hand once in the protection of `dev`; `repo-sync.yml` keeps any required
-  check that `flow.json` does not manage.
-- `kairo-docs`, `kairo-front` and `kairo-page` only run the secret scan in
-  `ci.yml` today: the checks of `flow.json` that need a stack CI job do not
-  exist there yet, and `repo-sync.yml` skips what it cannot find.
+Done on 10-11-2026 for `dev`, through the manual `repo-sync.yml` workflow of
+`lumina-w/agents`, which applies that file to the repositories of its
+`.github/repo-sync.config.yml` (the four Kairo repositories since agents
+PR 36; `BRANCH_PROTECTION_TOKEN` covers them):
+
+- Default branch `dev`, squash and merge commits allowed, no rebase, head
+  branches deleted on merge (agents PR 37 added the default branch).
+- `dev` of `kairo-back`: the checks of `flow.json` that its workflows produce,
+  plus its two own jobs, `Types, Redis tests and coverage` and `Deploy scripts
+  (shellcheck, compose config, backup and restore tests)`, listed in
+  `extra_required_checks` of that config file (owner decision).
+- `dev` of `kairo-docs`, `kairo-front` and `kairo-page`: the checks their
+  workflows produce today (pull request title, base, commit format, secret
+  scan); the stack CI and audit checks join with their first application
+  code, on the next run of `repo-sync.yml`.
+- `stg` and `main` are still unprotected: they hold only the initial commit,
+  with no workflow, and `repo-sync.yml` skips a branch with none. Run it again
+  once the first `dev -> stg` promotion is merged (for `stg`) and once the
+  first `stg -> main` is merged (for `main`).
 
 Why it matters: until the checks are required, `automerge-dev.yml` merges a
 pull request into `dev` before its checks finish (it happened on 10-11-2026).
 
-Check: the next pull request into `dev` shows its required checks as
-"Expected" or pending and does not merge until they are green.
+Check: a pull request into `dev` shows its required checks as "Expected" or
+pending and does not merge until they are green.
 
 ## 3. GitHub: environments of `kairo-back`
 
