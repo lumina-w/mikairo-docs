@@ -79,6 +79,8 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Changed
 
+- 27-11-2026: document the frontend Atomic Design composition boundary.
+
 - 10-11-2026: staging on the shared VPS publishes its own ports (8080, 8443)
   behind the DNS provider's proxy (owner decision); SR-23, the deployment
   plan, the sync protocol and the threat model updated to match.
