@@ -6,7 +6,10 @@ Last updated: 10-11-2026
 Tailwind, vite-plugin-pwa, Dexie.js (IndexedDB), Recharts and react-i18next.
 This document describes routes, state, the offline layer, the service worker
 and the caching strategy. No visual design is specified here; the functional
-component inventory is in `kairo-front/docs/COMPONENTS.md`.
+component inventory is in `kairo-front/docs/COMPONENTS.md`. Screens and
+application containers compose shared Atomic Design components without native
+HTML elements or inline styling; the frontend lint configuration enforces this
+boundary.
 
 ## Routes
 
