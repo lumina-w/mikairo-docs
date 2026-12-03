@@ -9,11 +9,33 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Changed
 
+- 02-12-2026: ADR 0014 amended with the owner: the guide site is at
+  `docs.mikairo.co`.
+- 02-12-2026: the product domain is `mikairo.co` (owner): `VARIABLES.md`
+  domains, the site and app URLs, `robots.txt`, the API servers and the
+  problem `type` base URI move from `kairo.co` to `mikairo.co`.
+- 02-12-2026: LW-STD-IPI Phase 4: the internal API reference cites standard
+  1.2.0 and contract 1.0.2, documents paging by `(updated_at, id)` with its
+  index, ties, malformed parameters, the `updated_since` limitation and
+  measured latency, the `internal_api_report` command and
+  `INTERNAL_GATEWAY`; SR-29 denies the private network's gateway. The
+  account mapping table is whole again.
+- 02-12-2026: ADR 0015 amendment (LW-STD-IPI 1.1.0, ADR-013): the internal
+  API is served only in production, over the private network
+  `luminaw-os-mikairo` to Lúmina OS instead of Cloudflare Access; SR-27,
+  SR-29, the API reference and the threat model follow.
 - 27-11-2026: align the MVP roadmap with the merged frontend and built landing;
   clarify that Phase 2 projects and tasks connect to focus sessions.
 
 ### Added
 
+- 01-12-2026: internal commercial integration with Lúmina OS, pilot of the
+  Lúmina W Internal Product Integration Standard 1.0.0 (owner decision): ADR
+  0015, MVP item 16, `api/internal-commercial.md`, entities
+  `CommercialEvent`, `CommercialTombstone`, `ActivityDaily` and
+  `InternalAccessLog`, tasks `snapshot_daily_activity` and
+  `prune_commercial_data`, SR-27 to SR-30, a threat model section (review
+  for a new integration) and the privacy policy update it requires.
 - 10-11-2026: cancelling an account deletion by signing in during the grace
   period (owner decision): the login answers `409 account_pending_deletion`
   with `purge_after` and the Google callback returns
