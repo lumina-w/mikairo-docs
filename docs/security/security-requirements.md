@@ -121,7 +121,7 @@ summarized in `mikairo-back/docs/security.md` and `mikairo-front/docs/architectu
 - **SR-20 Dependencies.** Pinned dependencies with lockfiles; `pip-audit`
   (blocking), `pnpm audit` at high severity (blocking), CodeQL
   (informational), Dependabot weekly grouped updates, through the shared
-  workflows of `lumina-w/agents`.
+  workflows of `lumina-w/engineering-standards`.
 - **SR-21 Secrets in repositories.** gitleaks on every PR and push; GitHub
   secret scanning and push protection enabled; `.env.example` with names and
   descriptions only.

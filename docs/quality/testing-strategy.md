@@ -31,7 +31,7 @@ by `SR-n` (`../security/security-requirements.md`).
 | Contract | schemathesis or an equivalent against the OpenAPI document | Generated requests must match documented responses |
 | i18n | `makemessages` check | No untranslated `es` or `en` strings |
 | Static | ruff, black, `manage.py check`, `makemigrations --check` | CI gate |
-| Security | pip-audit (blocking), bandit (informational), gitleaks, CodeQL | CI gate through `lumina-w/agents` |
+| Security | pip-audit (blocking), bandit (informational), gitleaks, CodeQL | CI gate through `lumina-w/engineering-standards` |
 
 Coverage target for `services.py` modules: 90 percent lines; the rest is not
 gated by a number.
@@ -69,7 +69,7 @@ gated by a number.
 
 ## CI wiring
 
-Each repository's `ci.yml` is a thin caller of `lumina-w/agents`
+Each repository's `ci.yml` is a thin caller of `lumina-w/engineering-standards`
 (`shared-ci-django.yml`, `shared-ci-vite-react.yml`, `shared-ci-astro.yml`,
 plus gitleaks and the audits). Required checks follow `rules/flow.json` of
 `@lumina-w/dev-standards`. Nothing is wired until application code exists.

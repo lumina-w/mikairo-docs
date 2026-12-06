@@ -77,7 +77,7 @@ flowchart TB
 ## Images and deployment
 
 - Images are built in CI, scanned with Trivy and pushed to GHCR with one
-  immutable tag per commit, through the shared workflows of `lumina-w/agents`
+  immutable tag per commit, through the shared workflows of `lumina-w/engineering-standards`
   (`shared-cd-docker-publish.yml`). The VPS never builds application images.
 - Deployment pulls the image by digest, runs migrations, restarts `api`,
   `worker` and `beat`, reloads the proxy and runs a health check
