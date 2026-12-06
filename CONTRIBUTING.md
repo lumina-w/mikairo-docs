@@ -40,7 +40,7 @@ single line the TerraCore repositories carry.
 ## Pull requests
 
 - Base `dev`, not a draft when ready, title in the commit format above (the PR
-  is squash-merged, so the title is the commit that lands on `dev`).
+  is merged with a merge commit whose message carries the title).
 - Body in English with `## What`, `## Why`, `## Test plan` and
   `## Not verified` (`.github/pull_request_template.md`). Tick only what was
   actually run.
@@ -99,8 +99,9 @@ Pending, in GitHub settings (needs admin rights):
 4. Secrets: `PROMOTE_TOKEN` (organization), `DEV_STANDARDS_DEPLOY_KEY` (a
    read-only deploy key of `dev-standards`, in the Actions and Dependabot
    stores), `GITLEAKS_LICENSE` (Actions and Dependabot stores).
-5. Give this repository access to the organization's self-hosted runner group
-   (`["self-hosted", "build", "lumina-w"]`).
+5. Give this repository access to the runner group `mikairo-build`
+   (`["self-hosted", "build", "mikairo"]`; `docs/runner-standard.md` in
+   `lumina-w/engineering-standards`).
 
 Guide site (ADR 0014, 10-11-2026):
 
