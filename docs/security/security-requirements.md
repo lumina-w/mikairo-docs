@@ -121,8 +121,11 @@ summarized in `mikairo-back/docs/security.md` and `mikairo-front/docs/architectu
 - **SR-20 Dependencies.** Pinned dependencies with lockfiles; `pip-audit`
   (blocking), `pnpm audit` at high severity (blocking), CodeQL
   (informational), through the shared workflows of `lumina-w/agents`.
-  Dependency updates are opened by hand (Dependabot was removed on
-  2026-12-06).
+  Dependency updates are opened by Renovate (`renovate.json`, the shared
+  preset of `lumina-w/engineering-standards`, active once the owner installs
+  the Renovate GitHub App): patch, minor, digest and pin updates are armed
+  for auto-merge into `dev` and merge once CI is green; majors and `0.x`
+  minors wait for review.
 - **SR-21 Secrets in repositories.** gitleaks on every PR and push; GitHub
   secret scanning and push protection enabled; `.env.example` with names and
   descriptions only.
