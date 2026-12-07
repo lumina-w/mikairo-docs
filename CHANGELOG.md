@@ -9,6 +9,9 @@ the Lúmina W release standard (`docs/release-standard.md` in
 
 ### Changed
 
+- 07-12-2026: `CONTRIBUTING.md` carries the "Branches and commits" section of
+  the `lumina-w/engineering-standards` v1.7.0 template and a table of
+  contents.
 - 02-12-2026: ADR 0014 amended with the owner: the guide site is at
   `docs.mikairo.co`.
 - 02-12-2026: the product domain is `mikairo.co` (owner): `VARIABLES.md`
