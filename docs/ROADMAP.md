@@ -124,3 +124,16 @@ moved above.
 - Phase 2 and later items only move or get a one-line note; no sub-items, no
   acceptance criteria until their phase starts.
 - The "Last updated" date changes with every edit, format `DD-MM-YYYY`.
+
+## Proposed product catalog API (future work)
+
+Status: proposal only, not implemented. Shared across TerraCore, OKroot and Mikairo. The hosting, repository and ownership of the central service remain to be decided. This does not change the MVP scope or start Phase 2 work.
+
+- Maintain a central editable, versioned catalog and API with product identifiers, plans, prices, currency and billing interval, limits, features, availability and published text. Separate draft from published data.
+- Separate public data from internal information; authorize edits and publication, validate changes, keep an audit trail and support rollback. Decide hosting, cost, maintenance and approval responsibilities before implementation.
+- Isolate environments and publish only capabilities deployed and verified in the matching environment. Reconcile displayed prices and limits with the backend enforcement and billing provider.
+- Fetch at runtime so changes appear without redeploying consumers. Define cache lifetime and invalidation, stale-data limits, retry, monitoring and outage behavior. Use a last valid value when appropriate; do not present a stale price as confirmed and verify the amount and terms server-side at checkout.
+- Guides may consume published data and text, but code changes alone cannot reliably author instructions. Detect relevant changes and prepare evidence-backed updates for review before publication; do not expose private implementation, secrets, personal data or unreleased features.
+- Delivery: inventory repeated facts and consumers; agree on schema and ownership; build the secured API and editing workflow; integrate one pilot across backend, app, docs and landing; verify updates without deployment, access, caching, outages, environment isolation and checkout consistency; then expand to the other products. Priority and dates are undecided.
+
+- In this repository, connect the public bilingual guide to published facts and keep internal documentation protected. Review evidence-backed guide changes before publication.
