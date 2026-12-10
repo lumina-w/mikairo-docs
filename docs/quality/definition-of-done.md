@@ -3,12 +3,12 @@
 Last updated: 09-11-2026
 
 Applies to every change in the four Mikairo repositories. An MVP item in
-`../product/mvp-scope.md` is done when all of its acceptance criteria meet
+`/docs/product/mvp-scope.md` is done when all of its acceptance criteria meet
 this definition.
 
 ## For every change
 
-- [ ] Scope: inside the MVP, or only `docs/ROADMAP.md` changed.
+- [ ] Scope: inside the MVP, or only `docs/roadmap.md` changed.
 - [ ] Branch and PR follow the shared git flow (`.claude/shared-git-flow.md`):
       branch from `dev`, Conventional Commit title with scope, body with What,
       Why, Test plan, Not verified.
@@ -49,8 +49,8 @@ this definition.
 
 ## For a release (MVP)
 
-- [ ] Every item of `../product/mvp-scope.md` checked off in
-      `../ROADMAP.md`.
+- [ ] Every item of `/docs/product/mvp-scope.md` checked off in
+      `/docs/roadmap.md`.
 - [ ] Manual checks of `testing-strategy.md` executed on staging and recorded
       in a checkpoint.
 - [ ] Threat model mitigations marked MVP verified; backup restore rehearsed.

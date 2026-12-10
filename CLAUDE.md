@@ -25,7 +25,7 @@ overlap.
 1. `docs/VARIABLES.md`: product-wide values and the `APP_NAME` rule.
 2. `docs/product/mvp-scope.md` and `docs/product/business-rules.md`: the scope
    boundary and the rules every other document must agree with.
-3. `docs/ROADMAP.md`: what is MVP and what is not.
+3. `docs/roadmap.md`: what is MVP and what is not.
 4. `docs/checkpoints/` (latest file) and `.claude/CHECKPOINT.md`: current state.
 5. The document you are about to change, and every document it links to, so
    names of entities, rules and phases stay identical across files.
@@ -37,7 +37,7 @@ overlap.
 ## Rules
 
 - **MVP only.** Anything outside `docs/product/mvp-scope.md` is documented in
-  `docs/ROADMAP.md` (Phase 2, Phase 3+ or Backlog of ideas) and nowhere else.
+  `docs/roadmap.md` (Phase 2, Phase 3+ or Backlog of ideas) and nowhere else.
   No Phase 2 work starts until every MVP item is complete.
 - **English only** for everything committed. Product copy is bilingual (es, en)
   by design, but this repository documents it in English.
@@ -78,7 +78,7 @@ The internal docs in `docs/` have no toolchain yet.
 | What | Command |
 |---|---|
 | Install | `pnpm install --frozen-lockfile` |
-| Dev server | `pnpm run dev` (localhost:4321) |
+| Dev server | `pnpm run dev` (`http://mikairo-docs.localhost:4402`) |
 | Format check | `pnpm run format:check` (Prettier; `docs/` and root Markdown are ignored) |
 | Lint | `pnpm run lint` (ESLint, Astro and TypeScript) |
 | Typecheck | `pnpm run typecheck` (`astro check`) |
@@ -89,7 +89,7 @@ The internal docs in `docs/` have no toolchain yet.
 | Markdown lint, Mermaid render, OpenAPI lint, link check of `docs/` | `TBD` |
 
 CI (`.github/workflows/ci.yml`) runs `ci` (`shared-ci-astro.yml` of
-`lumina-w/agents`, ending in `ci / gate`), `audit`
+`lumina-w/engineering-standards`, ending in `ci / gate`), `audit`
 (`shared-security-audit-node.yml` with pnpm, blocking) and `gitleaks`.
 
 ## Done criteria
@@ -187,7 +187,7 @@ site.
 
 **Never do:** push to `dev`, `stg` or `main`; merge anything; commit secrets or
 real configuration values; copy TerraCore content; document or plan Phase 2
-work outside `docs/ROADMAP.md`; create application code of Mikairo; present a
+work outside `docs/roadmap.md`; create application code of Mikairo; present a
 Phase 2 item as available in the guide; add a script or form that calls
 another origin without updating the CSP in `vercel.json`.
 
@@ -202,7 +202,7 @@ another origin without updating the CSP in `vercel.json`.
 <!-- shared-git-flow:end -->
 
 `.commitlintrc.json` extends `@lumina-w/dev-standards/commitlint` and the
-shared flow callers of `lumina-w/agents` live in `.github/workflows/`,
+shared flow callers of `lumina-w/engineering-standards` live in `.github/workflows/`,
 byte-identical to the other Lúmina W repos. Local hooks: run
 `bash <path to dev-standards>/setup.sh` once per clone. GitHub settings that
 are still pending: `CONTRIBUTING.md`.

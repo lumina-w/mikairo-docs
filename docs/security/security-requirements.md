@@ -86,7 +86,7 @@ summarized in `mikairo-back/docs/security.md` and `mikairo-front/docs/architectu
 - **SR-15 Classification.** Habit titles, descriptions, notes, relapse flags,
   calendar event titles and emails are personal data; habit data that reveals
   health is sensitive data. Both are handled per
-  `../privacy/privacy-requirements.md`.
+  `/docs/privacy/privacy-requirements.md`.
 - **SR-16 Export and deletion.** Export produces a complete archive within 24
   hours, downloadable by the authenticated owner for 72 hours
   (`GET /me/exports/{id}`), CSV cells neutralized against formula injection;
@@ -114,14 +114,15 @@ summarized in `mikairo-back/docs/security.md` and `mikairo-front/docs/architectu
   1 MB and 500 rows, content type and UTF-8 encoding checked, strict parser,
   no formula evaluation.
 - **SR-19 Errors.** RFC 9457 problem details; no stack traces or internal
-  identifiers in production responses (`../api/README.md`).
+  identifiers in production responses (`/docs/api/README.md`).
 
 ## Supply chain and CI
 
 - **SR-20 Dependencies.** Pinned dependencies with lockfiles; `pip-audit`
   (blocking), `pnpm audit` at high severity (blocking), CodeQL
-  (informational), Dependabot weekly grouped updates, through the shared
-  workflows of `lumina-w/agents`.
+  (informational), through the shared workflows of `lumina-w/agents`.
+  Dependency updates are opened by hand (Dependabot was removed on
+  2026-12-06).
 - **SR-21 Secrets in repositories.** gitleaks on every PR and push; GitHub
   secret scanning and push protection enabled; `.env.example` with names and
   descriptions only.
@@ -145,7 +146,7 @@ summarized in `mikairo-back/docs/security.md` and `mikairo-front/docs/architectu
 ## Internal commercial API
 
 Requirements of the namespace Lúmina OS reads
-(`../api/internal-commercial.md`, ADR 0015). They implement the mandatory
+(`/docs/api/internal-commercial.md`, ADR 0015). They implement the mandatory
 security requirements of LW-STD-IPI 1.0.0 (section 5 of the standard in
 `@lumina-w/dev-standards`).
 
@@ -189,6 +190,6 @@ security requirements of LW-STD-IPI 1.0.0 (section 5 of the standard in
 ## Verification
 
 Each `SR` maps to at least one of: an automated test, a CI check, a
-configuration review item in `../quality/definition-of-done.md`, or a manual
+configuration review item in `/docs/quality/definition-of-done.md`, or a manual
 checklist item before release. The mapping table is created when the build
 phase starts and lives in `mikairo-back/docs/security.md`.

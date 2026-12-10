@@ -19,7 +19,7 @@ In `mikairo-docs`, `mikairo-back`, `mikairo-front` and `mikairo-page`
 | Secret | Used by |
 |---|---|
 | `PROMOTE_TOKEN` | `automerge-dev.yml` and `promote-dev-to-stg.yml` (shared git flow) |
-| `GITLEAKS_LICENSE` | `ci.yml`, `gitleaks` job. Also in the Dependabot secret store, or Dependabot PRs fail the scan |
+| `GITLEAKS_LICENSE` | `ci.yml`, `gitleaks` job |
 | `DEV_STANDARDS_DEPLOY_KEY` | `commit-lint.yml` and `pr-title.yml` (reads `@lumina-w/dev-standards`) |
 
 The default branch of each repository is `dev`: set by `repo-sync.yml`
@@ -72,7 +72,7 @@ with the secrets and variables listed in `mikairo-back/docs/deployment.md`,
 
 ## 4. Cloudflare (`DNS_PROVIDER`)
 
-Zone of `PRODUCT_DOMAIN`, with the subdomains of `../VARIABLES.md`:
+Zone of `PRODUCT_DOMAIN`, with the subdomains of `/docs/VARIABLES.md`:
 
 - `STAGING_APP_DOMAIN`: record to the VPS, proxied, with an Origin Rule that
   sends HTTP to 8080 and HTTPS to 8443; SSL/TLS Full (strict) for that
@@ -98,7 +98,7 @@ once for `stg` and once for `prod`. On top of it:
   read-only deploy key for `mikairo-back` and `docker login ghcr.io` with a
   read-only packages token. Its private SSH key goes to `VPS_SSH_KEY` (step 3)
   and the VPS host key to `VPS_KNOWN_HOSTS`.
-- Firewall (SR-23 in `../security/security-requirements.md`): 80, 443 and SSH
+- Firewall (SR-23 in `/docs/security/security-requirements.md`): 80, 443 and SSH
   open; 8080 and 8443 open only to Cloudflare's published proxy ranges.
 - In `deploy/.env.stg`, `PROXY_HTTP_PORT=8080` and `PROXY_HTTPS_PORT=8443`.
 - `deploy/scripts/cloudflare-ips.sh <env>` before the first deploy (part of
@@ -115,12 +115,12 @@ A third-party account (free tier) watching `https://<APP_DOMAIN>/api/v1/health`
 
 ## 7. Open value
 
-- `VPS_REGION` in `../VARIABLES.md`. Once known, it goes into that file and
+- `VPS_REGION` in `/docs/VARIABLES.md`. Once known, it goes into that file and
   into the privacy documents (international transfers).
 
 ## After the setup
 
 - Rehearse a restore on staging (`mikairo-back/docs/deployment.md`, "Restore")
   and record the date in the checkpoint (SR-25).
-- Run the manual release checks on staging (`../ROADMAP.md`, "Quality and
+- Run the manual release checks on staging (`/docs/roadmap.md`, "Quality and
   release").

@@ -10,7 +10,7 @@ repository-specific documentation and link here.
 Last updated: 10-11-2026
 
 **Status: build phase** (latest state in `docs/checkpoints/`). The MVP is the
-only thing in scope until it is complete (`docs/ROADMAP.md`).
+only thing in scope until it is complete (`docs/roadmap.md`).
 
 This repository has two parts (ADR 0014):
 
@@ -21,6 +21,9 @@ This repository has two parts (ADR 0014):
 
 Name, domains, contact and other product-wide values are declared in
 [`docs/VARIABLES.md`](docs/VARIABLES.md).
+
+Run the guide site with `pnpm run dev` and
+open `http://mikairo-docs.localhost:4402`.
 
 ## What Mikairo is
 
@@ -57,7 +60,7 @@ Full description: [`docs/product/overview.md`](docs/product/overview.md) and
 | `docs/privacy/` | Privacy requirements (Colombian Law 1581 of 2012, GDPR-ready) |
 | `docs/deployment/vps-hostinger.md` | Topology, Docker Compose, reverse proxy, TLS, backups, restore, updates |
 | `docs/quality/` | Testing strategy and definition of done |
-| `docs/ROADMAP.md` | MVP checklist, Phase 2, Phase 3+, backlog of ideas |
+| `docs/roadmap.md` | MVP checklist, Phase 2, Phase 3+, backlog of ideas |
 | `docs/checkpoints/` | Dated project state snapshots, one file per date (`DD-MM-YYYY.md`) |
 | `docs/adr/` | Architecture Decision Records, numbered from `0001` |
 | `src/`, `public/`, `e2e/` | Product guide site: content in `src/content/guide/<lang>/`, navigation in `src/utils/constants.ts`, design tokens in `src/styles/`, Playwright specs in `e2e/` |
@@ -69,7 +72,7 @@ Full description: [`docs/product/overview.md`](docs/product/overview.md) and
   ships in Spanish and English from day one (`docs/architecture/i18n.md`).
 - Diagrams are Mermaid, inside the Markdown files.
 - Git flow, commits and pull requests follow the Lúmina W standard defined by
-  `@lumina-w/dev-standards` and run in CI by `lumina-w/agents`. See
+  `@lumina-w/dev-standards` and run in CI by `lumina-w/engineering-standards`. See
   [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - Instructions for AI agents: [`CLAUDE.md`](CLAUDE.md) and
   [`AGENTS.md`](AGENTS.md).
